@@ -1,0 +1,6 @@
+output/
+local/
+slprj/
+*.slxc
+*.asv
+*.m~
