@@ -1,6 +1,10 @@
 function controller = makeIKController(model)
+% Move toward the active target using position-only inverse kinematics.
+
+%% Set up the position-only baseline
 % Position-only Robotics System Toolbox baseline.
 solver = inverseKinematics(RigidBodyTree=model.tree);
+% Disable random restarts so this baseline is reproducible.
 solver.SolverParameters.AllowRandomRestart = false;
 controller = @action;
 
