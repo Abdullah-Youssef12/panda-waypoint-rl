@@ -1,6 +1,7 @@
 function startup
-% Make paths independent of the current MATLAB working directory.
+% Add the active code folders; archived experiments stay off the MATLAB path.
 root = fileparts(mfilename("fullpath"));
-addpath(fullfile(root,"config"), fullfile(root,"scripts"), fullfile(root,"tests"))
+addpath(fullfile(root,"config"),fullfile(root,"tests"))
 addpath(genpath(fullfile(root,"src")))
+addpath(genpath(fullfile(root,"scripts")))
 end

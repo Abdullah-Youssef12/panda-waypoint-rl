@@ -2,17 +2,17 @@
 
 ## Member 1 · Robot setup and forward kinematics
 
-Run `show_robot` after `startup`. The robot is loaded with `loadrobot("frankaEmikaPanda")`. The frame used for measurements is `panda_hand`, with positions expressed in the base frame. The two finger joints stay fixed at 0.02 m each during kinematic simulation. The model's home pose is shown for FK. The task starts in the sampled, collision-checked region.
+Run `show_robot` after `startup`. The robot is loaded with `loadrobot("frankaEmikaPanda")`. The frame used for measurements is `panda_hand`, with positions expressed in the base frame. The two finger joints stay fixed at 0.04 m each during kinematic simulation. The model's home pose is shown for FK. The task starts in the sampled, collision-checked region.
 
 | Configuration | q1 | q2 | q3 | q4 | q5 | q6 | q7 | X | Y | Z |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Home | 0 | 0 | 0 | −1.57080 | 0 | 0 | 0 | 0.35950 | 0.00000 | 0.64350 |
-| Example task start | 0.00394 | −0.43587 | −0.09431 | −2.22883 | 0.03706 | 1.76678 | 0.71139 | 0.41784 | −0.03918 | 0.54019 |
+| Example task start | 0 | -0.785 | 0 | -2.356 | 0 | 1.571 | 0.785 | 0.30702 | 0 | 0.59027 |
 
 Joint angles are in radians and positions are in metres. The source CSV contains unrounded values. The colored arrows show the frame axes (X red, Y green, Z blue).
 
-![Panda home with end-effector frame](evidence/pose-1.png)
-![Panda task start with end-effector frame](evidence/pose-2.png)
+![Panda home with end-effector frame](evidence/home.png)
+![Panda task start with end-effector frame](evidence/task-start.png)
 
 ## Member 2 · RL task
 
@@ -21,15 +21,15 @@ The physical state is seven joint angles. The episode state also carries the fou
 | Observation slots | Meaning | Why included |
 |---|---|---|
 | 1–7 | Arm joint angles (rad) | Identify the current pose and proximity to joint limits. |
-| 8–19 | Four XYZ vectors from the tool to the targets (m) | Give the policy the ordered goals and remaining displacements. |
-| 20–23 | One-hot active waypoint index | Identify which target controls progress. |
-| 24 | Hold count divided by 10 | Tell the policy how much of the current hold remains. |
-| 25–31 | Previous clipped joint increments (rad) | Expose the history used by the smoothness penalty. |
-| 32 | Remaining fraction of the episode | Tell the policy how much time remains. |
+| 8-10 | XYZ error to the active target (m) | Tell the policy where to move now. |
+| 11 | Active waypoint index | Identify the ordered target. |
+| 12 | Hold count divided by 10 | Expose dwell progress. |
+| 13 | Remaining fraction of the episode | Expose time remaining. |
+| 14-20 | Previous applied joint increments (rad) | Expose the memory used by the smoothness penalty. |
 
 The action is a seven-element vector of joint increments in radians. Clip each increment to the shared per-step limit. Check the resulting candidate pose before applying it. The task uses no obstacle and has no orientation requirement.
 
-Reset samples a valid start and four ordered target positions. Set the active index to one, clear the dwell counter, elapsed steps, and previous increment, then compute the initial observation. Advance the target only after ten consecutive valid steps within 2 cm. Reset the dwell count when the tool leaves tolerance. Completing the fourth hold succeeds. A limit or collision violation fails immediately. Reaching the step horizon with a target outstanding times out.
+Reset samples a valid start and four ordered target positions. Set the active index to one, clear the dwell counter, elapsed steps, and previous increment, then compute the initial observation. Advance the target only after ten complete intervals with both endpoints within 2 cm. Reset the dwell count when the tool leaves tolerance. Completing the fourth hold succeeds. A limit or collision violation fails immediately. Reaching the step horizon with a target outstanding times out.
 
 ```mermaid
 flowchart TD
@@ -48,7 +48,7 @@ flowchart TD
     J -->|No| B
 ```
 
-Reward progress using the decrease in distance to the same target across the step so the target switch cannot distort the distance term. Give a small reward for legal in-tolerance steps, a larger reward for completing a hold, and an additional success reward. Penalize squared changes in normalized joint increments to encourage smooth motion. Apply a step cost for efficiency and explicit penalties for constraint failures and timeouts. All development weights are in the common config.
+Reward progress using the decrease in distance to the same target across the step so the target switch cannot distort the distance term. Give a small reward for legal in-tolerance steps, a larger reward for completing a hold, and an additional success reward. Penalize raw squared changes in applied joint increments to encourage smooth motion. Apply a step cost for efficiency and explicit penalties for constraint failures and timeouts. All development weights are in the common config.
 
 ## Member 3 · SAC
 

@@ -1,9 +1,10 @@
+% Include previous action and dwell so the observation contains reward/task memory.
 function obs = taskObservation(state,cfg)
-active = zeros(4,1);
-if state.active <= 4
-    active(state.active) = 1;
-end
-offsets = state.targets - state.position;
-obs = [state.q; offsets(:); active; state.dwell/cfg.holdSteps; ...
-    state.previous; max(0,1-state.steps/cfg.maxSteps)];
+% Pack the joint pose and task memory into the 20-value observation.
+
+%% Pack the task state
+% q(1:7), target error(8:10), index(11), dwell fraction(12),
+% remaining-time fraction(13), previous applied increment(14:20).
+obs = [state.q; state.targets(:,state.active)-state.position; state.active; ...
+    state.dwell/cfg.holdSteps; max(0,1-state.steps/cfg.maxSteps); state.previous];
 end

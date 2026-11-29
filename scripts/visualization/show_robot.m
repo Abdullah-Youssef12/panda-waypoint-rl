@@ -1,20 +1,27 @@
 function [runDir,poses] = show_robot(cfg)
+% Show the imported Panda at home and the nominal task start.
 arguments
     cfg (1,1) struct = projectConfig
 end
+
+%% 1. Load reference kinematics and imported appearance
 model = pandaModel(cfg);
+visual = pandaVisualModel(model);
 home = homeConfiguration(model.tree);
-cases = sampleCases(model,cfg,cfg.validationSeed,1,3);
-configs = [home(1:7),cases.q0];
+configs = [home(1:7),cfg.startCenter];
+% Use the actual pose names; task-start does not assert a gripper orientation.
+poseNames = ["home","task-start"];
 runDir = makeRunFolder("robot");
 positions = zeros(2,3);
+
+%% 2. Draw each named pose and its hand frame
 for k = 1:2
     [p,t] = pandaPose(model,configs(:,k));
     positions(k,:) = p.';
-    fig = figure(Visible="off",Color="white",Position=[100 100 760 640]);
+    fig = figure(Visible="off",Color="white",Theme="light",Position=[100 100 760 640]);
     ax = axes(fig,Position=[0.15 0.14 0.70 0.72]);
-    show(model.tree,[configs(:,k);model.gripper],Parent=ax,Frames="off");
-    set(findobj(ax,Type="patch"),FaceAlpha=0.56)
+    show(visual,[configs(:,k);model.gripper],Parent=ax,Frames="off");
+    set(findobj(ax,Type="patch"),FaceAlpha=1)
     hold(ax,"on")
     for axis = 1:3
         u = 0.09*t(1:3,axis);
@@ -34,10 +41,12 @@ for k = 1:2
     xlabel(ax,"X (m)")
     ylabel(ax,"Y (m)")
     zlabel(ax,"Z (m)")
-    print(fig,fullfile(runDir,compose("pose-%d.png",k)),"-dpng","-r120")
+    print(fig,fullfile(runDir,poseNames(k)+".png"),"-dpng","-r120")
     close(fig)
 end
-poses = table(["home";"task_start"],repmat(model.frame,2,1), ...
+
+%% 3. Save the joints and FK position beside the images
+poses = table(poseNames.',repmat(model.frame,2,1), ...
     VariableNames=["Configuration","Frame"]);
 poses = [poses,array2table([configs.',positions],VariableNames=[ ...
     compose("Q%dRad",1:7),"XM","YM","ZM"])];
