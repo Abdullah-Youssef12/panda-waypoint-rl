@@ -1,5 +1,13 @@
 function model = pandaModel(cfg)
+% Load the reference Panda and define joint limits and collision exclusions.
+
+%% Load the reference model and collect its arm limits
+% The reference tree remains the authority for kinematics and collision geometry.
 model.tree = loadrobot("frankaEmikaPanda",DataFormat="column");
+% Add the fingertip point (Franka's panda_hand_tcp) as a fixed frame on the hand.
+tcp = rigidBody(cfg.toolFrame);
+setFixedTransform(tcp.Joint,trvec2tform([0 0 cfg.toolOffset]));
+addBody(model.tree,tcp,"panda_hand");
 model.frame = cfg.toolFrame;
 model.gripper = cfg.gripper;
 model.collisionSkips = cell(numel(model.tree.Bodies)+1,2);
