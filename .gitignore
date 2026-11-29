@@ -1,6 +1,14 @@
-output/
+output/*
+!output/README.md
 local/
 slprj/
 *.slxc
 *.asv
 *.m~
+
+# Parked experiments and local review bookkeeping
+archive/
+docs/progress/repair-review.md
+docs/progress/evidence/progress2-summary.json
+docs/progress/evidence/repair-verification.json
+docs/progress/evidence/cleanup-20261129.json
