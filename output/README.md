@@ -135,3 +135,36 @@ Simulink is parked under ignored `archive/simulink/`. Its historical `simulink-c
 `metadata.json` preserves original generating configuration, seeds, source fingerprint and machine/MATLAB details where recorded. It stays historical when explanatory comments are added. `reuse.json` is a separate current reuse receipt: configuration, a SHA-256 digest of project MATLAB sources and imported assets, a digest of any earlier-run files the step reads, and hashes of every file in that run. `runEvidence` checks it before reusing a folder. Missing, changed or damaged evidence triggers that step again; it is never silently treated as current.
 
 The cited results were regenerated natively on 29 November after the code reorganization, the failure demos and the change to 20,000 workspace samples. Validation results match the earlier runs apart from wall-clock timings, and all 19 tests pass. Changed code or settings invalidate old reuse receipts; they are never silently restamped. A fresh checkout generates missing evidence, and later matching runs reuse it.
+
+## Random scenario batches
+
+`random_runs(n,seed,Show=true)` creates an ignored `random-runs-<timestamp>/` folder. It does not reuse or modify validation evidence. `Show=false` still exports PNGs, with every plot hidden. A complete shuffled deck of five contains each intended scenario once; a shorter batch is a prefix of that deck. Appending continues the deck rather than starting it again. The same batch seed, configuration and code reproduce the order, resets, drive parameters and transitions, including when runs are appended one at a time. Timestamps differ.
+
+| File | Contents |
+| --- | --- |
+| `Run-001.csv`, etc. | The same 49 transition columns as `rolloutCase`, described above. One reset-to-termination episode per file; no synthetic terminal rows. |
+| `Run-001-reward.png` | Step reward against `Step * cfg.dt` in seconds. |
+| `Run-001-return.png` | Cumulative sum of rewards against simulated time, starting at zero. |
+| `total-return.png` | All cumulative returns overlaid, stopping at each run's terminal step. Colours and legend show actual termination: green success, amber timeout, red joint limit, purple self-collision. Separate figures are used for reward and return. |
+| `runs-log.csv` | One summary row per completed run; columns below. |
+| `random-runs.mat` | `cfg`, batch `seed`, the `runs` log table, and `records`: run ID/seed, intended scenario, exact reset `caseData`, drive `plan` and actual termination. Plans contain queued actions, noise amount, hold length, selected joint/direction, or collision goal/interpolation count as applicable. `derivedReset` identifies the interrupted-hold start near W1. Only fields relevant to that scenario are used. No controller handles are saved. |
+| `metadata.json` | Configuration, batch seed, per-run seeds in log order, run count, MATLAB/computer information and normal source/git provenance. |
+
+| Log column | Meaning and calculation |
+| --- | --- |
+| `RunId` | Sequential filename stem within this batch, starting at `Run-001`. |
+| `Seed` | This run's reset and drive seed. For each deck, add 0/1/2/3/4 to the batch seed for success/timeout/joint-limit/self-collision/random, then add five per later deck. Reset sampling and drive generation use independent streams with this same seed. Reproduce one case with `sampleCases(model,cfg,Seed,1,3)`; the timeout script then derives its near-W1 start. |
+| `Scenario` | Intended drive: `success`, `timeout`, `joint_limit`, `self_collision` or `random`. |
+| `Termination` | Actual reason from the environment, independently of the intended drive. A limit drive can collide first, for example. |
+| `Steps` | Number of transition rows, including the terminal transition. |
+| `SimulatedSeconds` | `Steps * cfg.dt`; currently each transition is 0.05 s. |
+| `Return` | Sum of all trace `Reward` values, including the terminal reward. |
+| `Waypoints` | Trace `Completed` on the last row. |
+| `FinalErrorM` | Last trace `ErrorM`, measured to the waypoint active before the final transition. |
+| `TimestampUTC` | UTC completion time in ISO 8601 format; wall-clock information, not simulated time. |
+
+The success drive shares the validation action queue and holds at each witness. Random pacing noise is drawn between 2 and 5 percent, reduced to fit the existing per-joint increment limits; the endpoint and number of steps for each route segment stay unchanged. The interrupted hold shares the validation bisection/start derivation, holds for a seeded 1-9 steps, then returns along the checked segment and waits. The limit drive chooses one of seven joints and either sign. The collision drive shares the safety fixture search and approaches its real colliding candidate with bounded increments. The plain random policy draws every joint request uniformly within its increment bound. None changes the task state or assigns an outcome; all use `rolloutCase` and the real reset/step functions.
+
+**Randomize** in `animate_episode` starts a separate random-runs session on its first press. Each press appends one trace, log row, two per-run plots and a selectable replay episode, then refreshes the session's total graph. It selects the new episode paused at step zero; the reset strip shows its scenario and seed, and labels a derived hold-test start explicitly. Existing playback, camera and workspace controls still apply. The second picker includes both saved baseline cases and new session runs. With no press, replay stays read-only. The visible graph can be closed independently; the next press opens it again.
+
+For scripted use, `random_runs(1,seed,Folder=folder)` appends only to a `random-runs-*` folder under this repository's `output/`, requiring the same seed and configuration. `Configuration=cfg` lets a caller use the configuration saved with a replay. A validation folder is rejected as an append target. `checkRandomRuns(validationFolder)` checks four actual terminal outcomes, log/trace agreement, PNGs, deterministic append and two button presses without writing to the selected validation. Run it natively after the ordinary evidence/replay checks.

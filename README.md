@@ -56,3 +56,17 @@ The [working update](docs/progress/progress-2.md) records actual local results, 
 - `config/` and `tests/`: visible settings and assertions.
 
 `startup` adds only these active trees. Imported meshes and their license remain in the repository so a fresh clone can display the Panda. Report figures and FK data are tracked; machine-specific review notes, JSON receipts, raw runs and parked experiments are ignored.
+
+## Random scenario runs
+
+```matlab
+startup
+folder = random_runs(5,5);             % Show the total reward graph when finished.
+folder = random_runs(5,5,Show=false);  % Save the same batch with all figures hidden.
+```
+
+Each shuffled group of five tries success, an interrupted-hold timeout, a joint limit, self-collision and a plain random policy. Every episode uses a newly sampled case and the real task reset/step. Success varies pacing along the checked route; the limit drive varies joint and direction; the other drives use seeded hold lengths, collision goals or random actions. The requested scenario can end differently: the log and graph colours show the actual termination. These are demonstrations, not trained-agent performance results. The same seed and settings reproduce the numerical traces; timestamps and output folder names differ.
+
+The folder contains one trace and separate reward/return PNGs per run, `runs-log.csv`, the exact cases and drive plans, metadata, and `total-return.png` overlaying all returns against simulated time. See [the output guide](output/README.md#random-scenario-batches) for the columns.
+
+In the replay, **Randomize** runs one new scenario, adds it to **Random baseline / session**, and opens or refreshes the total graph. Further presses append to the same session folder. The replay pauses at the new reset, ready for Play. Only pressing this button creates a random session; it never writes into the validation being viewed. A new replay window starts a separate session. `checkRandomRuns(runs.validation)` checks a small fixed-seed batch and the button after `runs = run_all`.
