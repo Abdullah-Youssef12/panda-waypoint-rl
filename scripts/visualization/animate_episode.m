@@ -1,6 +1,6 @@
 function fig = animate_episode(validationFolder,cfg,demo,randomCase)
-% Explore saved episodes on the imported Panda, without generating new evidence.
-% Timer playback leaves the controls usable after run_all returns. No media is saved.
+% Explore saved episodes; Randomize alone writes new runs in a separate session.
+% Timer playback keeps the controls usable. No video is recorded.
 if nargin<2
     settings = load(fullfile(validationFolder,"cases.mat"),"cfg");
     cfg = settings.cfg;
@@ -108,7 +108,7 @@ resetText = uicontrol(fig,Style="text",Units="normalized", ...
     HorizontalAlignment="left",BackgroundColor=[0.96 0.97 0.98],Tag="ReplayReset");
 picker = uicontrol(fig,Style="popupmenu",Units="normalized", ...
     Position=[0.07 0.11 0.35 0.045], ...
-    String={'Success','Timeout (interrupted hold)','Joint limit','Self-collision','Random baseline'}, ...
+    String={'Success','Timeout (interrupted hold)','Joint limit','Self-collision','Random baseline / session'}, ...
     Value=min(selected,5),Callback=@pickEpisode,Tag="ReplayEpisode");
 randomPicker = uicontrol(fig,Style="popupmenu",Units="normalized", ...
     Position=[0.44 0.11 0.18 0.045],String=cellstr(random.CaseId+" ("+random.Termination+")"), ...
@@ -130,8 +130,12 @@ speeds = [0.25 0.5 1 2 4];
 speed = uicontrol(fig,Style="popupmenu",Units="normalized", ...
     Position=[0.69 0.04 0.09 0.045],String={'0.25x','0.5x','1x','2x','4x'}, ...
     Value=3,Callback=@changeSpeed,Tag="ReplaySpeed");
-uicontrol(fig,Style="text",Units="normalized",Position=[0.80 0.025 0.18 0.06], ...
-    String="Reset shown: press Play",BackgroundColor="white",FontSize=9);
+randomize = uicontrol(fig,Style="pushbutton",Units="normalized", ...
+    Position=[0.81 0.04 0.16 0.045],String="Randomize", ...
+    Callback=@randomizeEpisode,Tag="ReplayRandomize");
+setappdata(fig,"ReplayRandomFolder","")
+% Store the session seed once; every press continues the same shuffled deck.
+setappdata(fig,"ReplayRandomSeed",floor(mod(posixtime(datetime("now"))*1000,2^32-1)))
 
 %% 3. Load the newest complete workspace cloud; never resample it here
 folders = dir(fullfile(root,"output","workspace-*"));
@@ -238,6 +242,7 @@ renderFrame()
         slider.SliderStep = min(1,[1 10]/slider.Max);
         % This also makes displayed state inspectable without exporting a frame.
         setappdata(fig,"ReplayFrame",frame)
+        setappdata(fig,"ReplayEpisodeCount",numel(episodes))
         drawnow limitrate nocallbacks
     end
 
@@ -305,6 +310,42 @@ renderFrame()
         % Reset the slider before rendering a shorter episode.
         slider.Value = 0;
         renderFrame()
+    end
+
+    function randomizeEpisode(~,~)
+        pausePlayback()
+        randomize.Enable = "off";
+        randomize.String = "Running...";
+        cleanup = onCleanup(@enableRandomize);
+        drawnow
+        if ~isgraphics(fig)
+            return
+        end
+        [folder,added] = random_runs(1,getappdata(fig,"ReplayRandomSeed"), ...
+            Folder=getappdata(fig,"ReplayRandomFolder"),Configuration=cfg, ...
+            Show=strcmp(fig.Visible,"on"));
+        if ~isgraphics(fig)
+            return
+        end
+        setappdata(fig,"ReplayRandomFolder",folder)
+        record = added(1);
+        label = "Session "+record.runId+" ("+record.termination+")";
+        episode = makeEpisode(label,record.runId,record.caseData,record.termination,folder);
+        episode.resetNote = "Scenario: "+record.scenario+" | Seed: "+ ...
+            string(record.seed)+". Start uses a seeded per-joint offset.";
+        if record.plan.derivedReset
+            episode.resetNote = episode.resetNote+" Derived hold-test start inside W1.";
+        end
+        episodes(end+1) = episode;
+        randomPicker.String = [cellstr(string(randomPicker.String));{char(label)}];
+        selectEpisode(numel(episodes))
+    end
+
+    function enableRandomize
+        if isgraphics(randomize)
+            randomize.Enable = "on";
+            randomize.String = "Randomize";
+        end
     end
 
     function changeSpeed(~,~)
