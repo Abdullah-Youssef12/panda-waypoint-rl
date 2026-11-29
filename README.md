@@ -1,33 +1,18 @@
 # Franka Panda sequential waypoint reaching
 
-MCT464 project for a seven-joint Franka Panda. The end effector visits four sampled positions in order and holds each within 2 cm for 0.5 s. SAC, TD3, and the conventional IK baseline all use the same kinematic transition, safety checks, and evaluator.
+MCT464 project for a seven-joint Franka Panda. The point between the fingertips visits four sampled positions in order and holds each within 2 cm for 0.5 s. SAC, TD3, and the conventional IK baseline all use the same kinematic transition, safety checks, and evaluator.
 
 ## Run locally
 
-Use MATLAB R2024b or a compatible release with Robotics System Toolbox, Reinforcement Learning Toolbox, Deep Learning Toolbox, and the robot library providing `frankaEmikaPanda`. Open MATLAB in the repo root.
+Use MATLAB R2026a (the version used for the retained results) with Robotics System Toolbox, Reinforcement Learning Toolbox, Deep Learning Toolbox, and the robot library providing `frankaEmikaPanda`. Open MATLAB in the repo root.
 
 ```matlab
-startup
-show_robot
-validate_env
-evaluate("ik-smoke")
-sac = train_agent("sac");
-td3 = train_agent("td3");
-evaluate("tuning",fullfile(sac,"policy.mat"))
+run_all
 ```
 
-The default training mode uses 600 steps per controller to check that the pipeline runs. These outputs are development evidence. Each run writes a timestamped folder in `output/`. The final 30-case seed is reserved for assessment.
+This checks the robot, RL interfaces and task evidence, examines workspace manipulability, and opens an interactive saved-episode figure with status, playback controls and an optional workspace overlay. Matching local outputs are reused. It performs no training, video recording or publishing. Read [the output guide](output/README.md) to understand the figures, CSV columns and cached evidence. Open `config/projectConfig.m` to review settings before changing values.
 
-For assessed work, update the settings from the course starter package, validate the approved configuration before training, and set `cfg.approved = true` only after team review and course confirmation. The current budget of 300,000 steps is provisional. Keep the same approved structure for both runs.
-
-```matlab
-validate_env(cfg)
-sac = train_agent("sac","assessed",cfg);
-evaluate("tuning",fullfile(sac,"policy.mat"))
-% After settings are frozen, train the second method.
-td3 = train_agent("td3","assessed",cfg);
-evaluate("final",fullfile(sac,"policy.mat"),fullfile(td3,"policy.mat"))
-```
+Training is separate: `train_agent("sac")` or `train_agent("td3")` uses the existing 600-step development mode. Assessed training requires a reviewed configuration with `cfg.approved=true`; the 300,000-step budget and reward weights remain provisional. The final 30-case seed is reserved for assessment. The current native evidence was generated on MATLAB R2026a Update 5.
 
 ## Ownership
 
@@ -48,6 +33,26 @@ Progress lead / verifier pairs are 1/5, 2/4, 3/2, and 4/1. The verifier reproduc
 
 ## Course inputs
 
-The local robotics labs use `panda_hand` and Robotics System Toolbox's `inverseKinematics`. This repo uses those same interfaces for FK and the isolated IK baseline. The project-specific starter network sizes, collision utilities, IK template, exercise seeds, and confirmed budget are pending. The current workspace, seed values, reward weights, network width, and increment limit are development defaults in `config/projectConfig.m`. When the starter arrives, integrate the course values and utilities in the corresponding owned files and rerun validation.
+The configuration now follows the recovered local starter and submitted styled Progress 1 report for the task box, nominal pose, fingers, 400-step horizon and ±0.01 rad increments. The shared observation has 20 entries, with dwell and remaining time expressed as fractions. Final success retains active index 4 and dwell 10. The existing positive reward weights remain provisional test settings. Valid transitions use the report's raw squared action-change term, and safety failures receive only the failure reward.
 
-The provisional model skips parent-child collision pairs plus the overlapping fixed `panda_link7` / `panda_hand` collision meshes. Checks against the rest of the robot remain active. The sampled route witnesses use only FK and collision checks outside the policy. Only the IK baseline calls inverse kinematics.
+Run `checkRobotSetup(projectConfig)` for current FK and collision diagnostics. MATLAB R2026a Update 5 is available locally. The recovered milestone document is named `Progress Robotics.pdf`, and the available starter is `panda_rl_starter_code.m`. The differently named files cited in the submitted report still need identity confirmation. The final evaluation seed is reserved. Environment validation uses separate validation and baseline seeds.
+
+The collision convention skips parent-child collision pairs plus the overlapping fixed `panda_link7` / `panda_hand` collision meshes. Checks against the rest of the robot remain active. The sampled route witnesses use only FK and collision checks outside the policy. Only the IK baseline calls inverse kinematics.
+
+## Progress 2 additions
+
+The [working update](docs/progress/progress-2.md) records actual local results, choices and evidence. For the imported official Panda model, run `show_robot(projectConfig)`. Run `analyze_workspace` for FK workspace samples and translational manipulability. Simulink is parked under ignored `archive/simulink/` and is outside the active workflow. These commands perform analysis or validation without learning updates.
+
+## Where the code lives
+
+- `src/env/`: the task itself: reset, step, observation and RL wrapper. Reward, dwell and termination are in `taskStep.m`.
+- `src/robot/`: reference kinematics, safety and imported appearance.
+- `src/evaluation/`: case sampling, one-episode rollout and shared comparisons.
+- `src/agents/` and `src/controllers/`: SAC/TD3 factories, frozen policy adapter and conventional IK controller.
+- `src/evidence/`: output folders, metadata and source/file hashes for reuse.
+- `scripts/running/`: validation, evaluation and workspace analysis commands.
+- `scripts/visualization/`: robot images and live episode animation.
+- `scripts/training/`: explicit training command; `run_all` never trains.
+- `config/` and `tests/`: visible settings and assertions.
+
+`startup` adds only these active trees. Imported meshes and their license remain in the repository so a fresh clone can display the Panda. Report figures and FK data are tracked; machine-specific review notes, JSON receipts, raw runs and parked experiments are ignored.
