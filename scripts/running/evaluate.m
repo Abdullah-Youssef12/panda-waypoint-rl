@@ -1,9 +1,12 @@
 function folder = evaluate(mode,sacPath,td3Path)
+% Compare frozen controllers on tuning or final cases, or check the IK baseline.
 arguments
     mode (1,1) string {mustBeMember(mode,["tuning","final","ik-smoke"])}
     sacPath (1,1) string = ""
     td3Path (1,1) string = ""
 end
+
+%% 1. Load a development or assessed setup
 if mode=="ik-smoke"
     cfg = projectConfig;
 else
@@ -12,6 +15,8 @@ else
 end
 model = pandaModel(cfg);
 folder = makeRunFolder(mode);
+
+%% 2. Choose shared cases and frozen controllers
 switch mode
     case "tuning"
         cases = sampleCases(model,cfg,cfg.tuningSeed,10,3);
@@ -25,6 +30,7 @@ switch mode
             && isequal(cfg,td3.metadata.configuration) ...
             && isequal(sac.metadata.stageSteps,td3.metadata.stageSteps), ...
             "The two checkpoints must use the same approved setup and step budget")
+        % Reusing a seed is not enough if the shared environment changed after training.
         currentSource = sharedSourceFingerprint;
         assert(currentSource==sac.metadata.sharedSource && currentSource==td3.metadata.sharedSource, ...
             "Training and final evaluation must use matching shared environment code")
@@ -36,6 +42,8 @@ switch mode
         controllers = {makeIKController(model)};
         names = "IK";
 end
+
+%% 3. Save cases, comparisons and metadata
 save(fullfile(folder,"cases.mat"),"cases","cfg")
 [~,summary] = evaluateCases(controllers,names,model,cfg,cases,folder);
 metadata = struct("mode",mode,"configuration",cfg,"matlab",version,"computer",computer);

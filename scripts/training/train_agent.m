@@ -1,9 +1,13 @@
 function runDir = train_agent(method,mode,cfg)
+% Train SAC or TD3 through the three shared curriculum stages.
 arguments
     method (1,1) string {mustBeMember(method,["sac","td3"])}
     mode (1,1) string {mustBeMember(mode,["smoke","assessed"])} = "smoke"
     cfg (1,1) struct = projectConfig
 end
+
+%% 1. Select the allowed budget
+% Assessed training stays blocked until the provisional configuration is approved.
 if mode=="assessed"
     assert(cfg.approved,"Supply the instructor-confirmed configuration first")
     budget = cfg.budget;
@@ -21,6 +25,8 @@ stageSteps = diff([0,limits]);
 assert(numel(stageSteps)==3 && all(stageSteps>0),"Invalid stage allocation")
 totalTime = 0;
 agent = [];
+
+%% 2. Train on each curriculum stage
 for stage = 1:3
     cases = sampleCases(model,cfg,cfg.trainSeeds(stage),1+49*(stage>1),stage);
     rng(cfg.trainSeeds(stage),"twister")
@@ -56,6 +62,8 @@ for stage = 1:3
     close(fig)
     fprintf("%s stage %d: %d steps (seed %d)\n",method,stage,actual,cfg.trainSeeds(stage))
 end
+
+%% 3. Save the frozen policy and provenance
 metadata = struct("method",method,"mode",mode,"configuration",cfg,"stageSteps",stageSteps, ...
     "trainingSeconds",totalTime,"matlab",version,"computer",computer, ...
     "sharedSource",sharedSourceFingerprint, ...
@@ -65,7 +73,7 @@ save(fullfile(runDir,"policy.mat"),"agent","metadata")
 end
 
 function [env,beginCount] = buildTrainingEnv(model,cfg,cases,budget)
-obs = rlNumericSpec([32 1]);
+obs = rlNumericSpec([20 1]);
 act = rlNumericSpec([7 1],LowerLimit=-cfg.maxIncrement,UpperLimit=cfg.maxIncrement);
 used = 0;
 counting = false;
