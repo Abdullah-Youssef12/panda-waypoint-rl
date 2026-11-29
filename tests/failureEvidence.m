@@ -3,18 +3,15 @@ function checks = failureEvidence(model,cfg,caseData,fixtures,folder)
 % Both use an unchanged valid reset and the same rollout as every controller.
 
 %% 1. Rotate joint 1 steadily until a candidate exceeds its upper limit
-jointAction = zeros(7,1);
-jointAction(1) = cfg.maxIncrement(1);
-[jointResult,jointTrace] = rolloutCase(@(~,~)jointAction,model,cfg,caseData);
+[controller,~,plan] = scenarioController("joint_limit",model,cfg,caseData);
+jointAction = plan.actions;
+[jointResult,jointTrace] = rolloutCase(controller,model,cfg,caseData);
 checkFailure(jointResult,jointTrace,"joint_limit")
 
 %% 2. Approach the collision candidate found by checkTransactions
 goal = fixtures.collisionCandidate;
-assert(pandaSafety(model,goal)=="self_collision","Expected a real colliding goal")
-travelSteps = ceil(max(abs(goal-caseData.q0)./cfg.maxIncrement));
-assert(travelSteps<=cfg.maxSteps,"Collision demo cannot reach its goal before timeout")
-% Recompute the remaining increment so the last request lands exactly on goal.
-controller = @(~,state)(goal-state.q)/max(1,travelSteps-state.steps);
+[controller,~,plan] = scenarioController("self_collision",model,cfg,caseData,Goal=goal);
+travelSteps = plan.travelSteps;
 [collisionResult,collisionTrace] = rolloutCase(controller,model,cfg,caseData);
 checkFailure(collisionResult,collisionTrace,"self_collision")
 

@@ -91,25 +91,7 @@ record("M04-R18","Real joint-limit failure overrides completion and timeout; pos
 
 %% 3. Locate a real self-collision boundary
 stream = RandStream("mt19937ar",Seed=52);
-found = false;
-for k = 1:2000
-    colliding = model.lower+(model.upper-model.lower).*rand(stream,7,1);
-    if pandaSafety(model,colliding)=="self_collision"
-        found = true;
-        break
-    end
-end
-assert(found,"Could not locate real collision fixture")
-safe = caseData.q0;
-for k = 1:30
-    mid = (safe+colliding)/2;
-    if pandaSafety(model,mid)==""
-        safe = mid;
-    else
-        colliding = mid;
-    end
-end
-assert(all(abs(colliding-safe)<=cfg.maxIncrement) && pandaSafety(model,safe)=="");
+[safe,colliding] = collisionFixture(model,cfg,caseData.q0,stream);
 fixtures.collisionSafe = safe;
 fixtures.collisionCandidate = colliding;
 s = initial; s.q = safe; s.position = pandaPose(model,safe);
