@@ -1,0 +1,5 @@
+Sequence,Step,Reward,Done,Completed
+ordered-success,217,12.04,1,4
+interrupted-hold,400,-4.01,1,0
+joint-limit,290,-12,1,0
+self-collision,148,-12,1,0

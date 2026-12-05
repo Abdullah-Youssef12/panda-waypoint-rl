@@ -1,0 +1,3 @@
+Demo,TerminalStep,TerminalReward,Termination
+joint_limit,290,-12,joint_limit
+self_collision,148,-12,self_collision
