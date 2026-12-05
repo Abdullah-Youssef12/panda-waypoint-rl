@@ -1,0 +1,5 @@
+Sequence,Purpose
+ordered-success,"Follow the witness route and hold at all four targets: expected success"
+interrupted-hold,"Leave the first target mid-hold: dwell must clear, then timeout at step 400"
+joint-limit,"Steady +0.01 rad on joint 1: expected joint-limit termination"
+self-collision,"Bounded motion toward a self-colliding pose: expected self-collision termination"

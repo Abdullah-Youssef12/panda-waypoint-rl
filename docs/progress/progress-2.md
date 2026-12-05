@@ -8,7 +8,23 @@ The task uses 20 observations, seven joint increments clipped to +/-0.01 rad, fi
 
 The tracked point is `panda_hand_tcp`, Franka's tool point between the fingertips, 0.1034 m along the `panda_hand` z axis (`cfg.toolOffset`). The collision policy excludes direct parent-child pairs and the overlapping fixed `panda_link7`/`panda_hand` assembly. Dwell and remaining time are fractions in the observation. Final success keeps active index 4 and dwell 10. The existing numerical reward weights are provisional test values. The implementation uses direct MATLAB functions and the standard `rlFunctionEnv` reset/step interface.
 
-The native run on MATLAB R2026a Update 5 checked 20 valid resets, clipping, actual joint-limit/collision fixtures, reward and terminal edge cases, and two scripted episodes. The positive script completes all four waypoints; the interrupted hold clears dwell and times out at step 400. All 30 random-policy cases timed out: success 0%, return -8.429659 +/- 0.924023 (sample SD). The saved traces are in `output/validation-20261129-112053-151/`.
+The native run on MATLAB R2026a Update 5 checked 20 valid resets, clipping, actual joint-limit/collision fixtures, reward and terminal edge cases, and two scripted episodes. The positive script completes all four waypoints; the interrupted hold clears dwell and times out at step 400. All 30 random-policy cases timed out: success 0%, return -8.451 +/- 0.862 (sample SD). The saved traces of the 5 December rerun are in `output/validation-20261205-133414-326/`.
+
+## Marking checklist (5 December rerun)
+
+`progress2_checklist` (in `scripts/running/`) reruns `validate_env` natively, then adds the checklist-specific outputs. MATLAB R2026a, 5 December 2026. Copies of its outputs and console log are in [evidence/checklist/](evidence/checklist/); the report is [Progress-2-Report.pdf](Progress-2-Report.pdf). Page numbers are the printed ones.
+
+| # | Checklist item | Where it is shown |
+|---|---|---|
+| 1 | 20+ resets within joint limits, collision free, start and targets from the configured ranges | Report Table 4 (p. 8); `reset-checks.csv`, `reset-targets.csv`. 20/20 pass: minimum limit margin 0.637 rad, offset/spread at most 1.00, all 80 targets in the box |
+| 2 | Over-limit action saturated, \|Δq\| ≤ 0.01 rad per joint | Report Table 5 (p. 9); `clipping-example.csv`. Requests of 0.5, -2, 1 and -0.02 rad are applied as ±0.01 rad |
+| 3 | Joint-limit termination with its output | Report Tables 6-7 (pp. 9, 11), Figure 7; `failure-summary.csv`. Step 290, `joint_limit`, reward -12, isDone 1, applied Δq 0 |
+| 4 | Collision termination with its output | Report Tables 6-7, Figure 8; step 148, `self_collision`, reward -12, isDone 1. The task has no external obstacle, so only self-collision applies |
+| 5 | At least two sequences, each with its purpose | Report Table 6 (p. 9); `sequences.csv`. Four sequences: success, interrupted hold/timeout, joint limit, self-collision |
+| 6 | Reward and isDone against step for each sequence | Report Figures 5-8 (pp. 11-13); `*-reward-isdone.png` |
+| 7 | Reward and isDone behave as intended (one success, one violation) | Report pp. 11-13: isDone stays 0, then 1 at step 217 (success, reward 12.04), 400 (timeout, -4.01), 290 and 148 (violations, -12) |
+| 8 | 30 random-action cases in [-1, 1], success rate and mean ± SD return | Report Table 8 (p. 13); `random-unit-summary.csv`. U[-1, 1] clipped: 0/30, -9.406 ± 1.977. Within-limit 0.01·U[-1, 1]: 0/30, -8.451 ± 0.862 |
+| 9 | Seed of the 30 cases | Report p. 13: case seed 102, action-stream seed 103 |
 
 The current validation source also includes two full safety-failure scripts from the original valid reset: steady joint-1 motion to a rejected limit step, and bounded motion toward the saved self-collision fixture. They assert the terminal reason, exclusive failure reward and unchanged accepted pose, then save CSV traces and terminal-step summaries. They ran natively on 29 November: the joint-limit demo is rejected at step 290 and the self-collision demo at step 148, each with reward -12 and the intended termination. `record_failure_demos(validationFolder)` can record only these two additions from saved inputs without repeating workspace analysis or exporting media; the replay starts paused and exposes all four terminal demos plus a random-case selector.
 

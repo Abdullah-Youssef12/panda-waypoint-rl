@@ -1,0 +1,80 @@
+Sampling 20 validated routes...
+Running scripted evidence...
+Sampling 30 baseline routes...
+20 valid resets; clipping and both constraint checks passed; 4 scripted traces passed.
+Random policy: 0/30 successes, mean return -8.451
+
+Validation folder: D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\validation-20261205-133414-326
+Checklist folder:  D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\checklist-20261205-133654-048
+
+== 1. Resets (seed 101) ==
+     CaseId      WithinJointLimits    MinLimitMarginRad    CollisionFree    StartInRange    MaxOffsetOverSpread    TargetsInBox    CleanTaskMemory
+    _________    _________________    _________________    _____________    ____________    ___________________    ____________    _______________
+
+    "101-001"          true                0.63697             true            true               0.94305             true              true      
+    "101-002"          true                0.80619             true            true                  0.83             true              true      
+    "101-003"          true                0.64015             true            true               0.93489             true              true      
+    "101-004"          true                0.76784             true            true               0.91154             true              true      
+    "101-005"          true                0.74942             true            true               0.99161             true              true      
+    "101-006"          true                0.67422             true            true               0.97633             true              true      
+    "101-007"          true                0.70845             true            true               0.89186             true              true      
+    "101-008"          true                0.73449             true            true               0.96704             true              true      
+    "101-009"          true                0.78561             true            true               0.85291             true              true      
+    "101-010"          true                0.82744             true            true               0.93031             true              true      
+    "101-011"          true                0.69294             true            true               0.96962             true              true      
+    "101-012"          true                0.83239             true            true               0.97748             true              true      
+    "101-013"          true                0.77685             true            true               0.65221             true              true      
+    "101-014"          true                0.68261             true            true               0.91417             true              true      
+    "101-015"          true                 0.8207             true            true                0.8742             true              true      
+    "101-016"          true                0.68797             true            true               0.99536             true              true      
+    "101-017"          true                0.75871             true            true               0.82452             true              true      
+    "101-018"          true                0.82014             true            true               0.86954             true              true      
+    "101-019"          true                0.77885             true            true               0.98158             true              true      
+    "101-020"          true                0.66559             true            true               0.93186             true              true      
+
+20/20 resets within joint limits, collision-free, start within qReady +/- spread, targets in X 0.30-0.65, Y -0.30-0.30, Z 0.15-0.60 m
+
+== 2. Clipping (limit 0.01 rad per joint) ==
+    Joint    RequestedRad    ClippedRad    AppliedDeltaQRad    AbsDeltaQWithinLimit
+    _____    ____________    __________    ________________    ____________________
+
+      1            0.5           0.01             0.01                true         
+      2             -2          -0.01            -0.01                true         
+      3          0.003          0.003            0.003                true         
+      4         -0.004         -0.004           -0.004                true         
+      5              1           0.01             0.01                true         
+      6          -0.02          -0.01            -0.01                true         
+      7           0.01           0.01             0.01                true         
+
+
+== 3-4. Safety terminations (rejected candidate, isDone and reward) ==
+           Demo           TerminalStep    TerminalReward       Termination    
+    __________________    ____________    ______________    __________________
+
+    {'joint_limit'   }        290              -12          {'joint_limit'   }
+    {'self_collision'}        148              -12          {'self_collision'}
+
+         Sequence         Step    Reward    Done    Completed
+    __________________    ____    ______    ____    _________
+
+    "ordered-success"     217     12.04      1          4    
+    "interrupted-hold"    400     -4.01      1          0    
+    "joint-limit"         290       -12      1          0    
+    "self-collision"      148       -12      1          0    
+
+
+== 5-7. Sequences and their purpose ==
+ordered-success:  Follow the witness route and hold at all four targets: expected success
+interrupted-hold: Leave the first target mid-hold: dwell must clear, then timeout at step 400
+joint-limit:      Steady +0.01 rad on joint 1: expected joint-limit termination
+self-collision:   Bounded motion toward a self-colliding pose: expected self-collision termination
+
+== 8-9. Random actions in [-1, 1]: case seed 102, action seed 103 ==
+    CaseSeed    ActionSeed    Successes    SuccessPercent    MeanReturn    SDReturn    JointLimit    Collision    Timeout    MaxAbsDeltaQRad
+    ________    __________    _________    ______________    __________    ________    __________    _________    _______    _______________
+
+      102          103            0              0            -9.4055       1.9771         0             0          30            0.01      
+
+Scaled baseline in validation run (actions 0.01*[-1,1]): return -8.451 +/- 0.862
+
+Checklist evidence saved in D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\checklist-20261205-133654-048
