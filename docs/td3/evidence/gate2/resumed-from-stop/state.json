@@ -1,0 +1,48 @@
+{
+  "schema": "td3-state/1",
+  "runId": "td3-dev-20261212-010326-839",
+  "mode": "dev",
+  "name": "gate2-stop",
+  "status": "completed",
+  "stage": 3,
+  "stageBudget": [
+    1200,
+    1800,
+    3000
+  ],
+  "stageStepsDone": [
+    1200,
+    1800,
+    3000
+  ],
+  "globalSteps": 6000,
+  "budget": 6000,
+  "episodes": 17,
+  "learnCalls": 655,
+  "criticGradientSteps": 1310,
+  "actorGradientSteps": 327,
+  "wallSeconds": 191.8013939,
+  "trainingSeconds": 169.88107599999998,
+  "stepsPerSecond": 24.850809321364746,
+  "recent": {
+    "window": 12,
+    "meanReturn": -8.4106634842448891,
+    "successRate": 0,
+    "meanWaypoints": 0,
+    "timeouts": 10,
+    "jointLimits": 0,
+    "collisions": 0,
+    "truncated": 2
+  },
+  "lastCheckpoint": {
+    "id": "ckpt-0006000",
+    "globalSteps": 6000,
+    "savedAt": "2026-12-12T01:06:35"
+  },
+  "stopRequested": false,
+  "message": "All stages used their full budget; policy.mat saved",
+  "error": "",
+  "pid": 80952,
+  "startedAt": "2026-12-12T01:03:27",
+  "updatedAt": "2026-12-12T01:06:39"
+}

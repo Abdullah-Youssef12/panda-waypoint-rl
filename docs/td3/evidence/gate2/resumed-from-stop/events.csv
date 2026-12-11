@@ -1,0 +1,12 @@
+Time,GlobalStep,Event,Detail
+2026-12-12T01:03:28,1620,start,"dev gate2-stop, budget 6000"
+2026-12-12T01:03:29,1620,stage-start,"stage 2, 1800 steps, seed 32"
+2026-12-12T01:03:43,2020,checkpoint,ckpt-0002020 (periodic)
+2026-12-12T01:04:06,3000,stage-end,"stage 2 complete, 1800 steps"
+2026-12-12T01:04:06,3000,checkpoint,ckpt-0003000 (stage-end)
+2026-12-12T01:04:08,3000,stage-start,"stage 3, 3000 steps, seed 33"
+2026-12-12T01:05:01,4200,checkpoint,ckpt-0004200 (periodic)
+2026-12-12T01:05:39,5000,checkpoint,ckpt-0005000 (periodic)
+2026-12-12T01:06:35,6000,stage-end,"stage 3 complete, 3000 steps"
+2026-12-12T01:06:37,6000,checkpoint,ckpt-0006000 (stage-end)
+2026-12-12T01:06:39,6000,completed,"6000 steps, 191.8 s"

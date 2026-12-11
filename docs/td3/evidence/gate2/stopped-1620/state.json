@@ -1,0 +1,48 @@
+{
+  "schema": "td3-state/1",
+  "runId": "td3-dev-20261212-010038-519",
+  "mode": "dev",
+  "name": "gate2-stop",
+  "status": "stopped",
+  "stage": 2,
+  "stageBudget": [
+    1200,
+    1800,
+    3000
+  ],
+  "stageStepsDone": [
+    1200,
+    420,
+    0
+  ],
+  "globalSteps": 1620,
+  "budget": 6000,
+  "episodes": 5,
+  "learnCalls": 43,
+  "criticGradientSteps": 86,
+  "actorGradientSteps": 21,
+  "wallSeconds": 143.0185285,
+  "trainingSeconds": 80.160734200000007,
+  "stepsPerSecond": 20.486610430842674,
+  "recent": {
+    "window": 5,
+    "meanReturn": -7.8712039035028258,
+    "successRate": 0,
+    "meanWaypoints": 0,
+    "timeouts": 4,
+    "jointLimits": 0,
+    "collisions": 0,
+    "truncated": 1
+  },
+  "lastCheckpoint": {
+    "id": "ckpt-0001620",
+    "globalSteps": 1620,
+    "savedAt": "2026-12-12T01:03:17"
+  },
+  "stopRequested": true,
+  "message": "Stopped in stage 2 at global step 1620",
+  "error": "",
+  "pid": 49232,
+  "startedAt": "2026-12-12T01:00:56",
+  "updatedAt": "2026-12-12T01:03:19"
+}

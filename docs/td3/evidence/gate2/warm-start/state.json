@@ -1,0 +1,48 @@
+{
+  "schema": "td3-state/1",
+  "runId": "td3-dev-20261212-005911-993",
+  "mode": "dev",
+  "name": "gate2-warm",
+  "status": "completed",
+  "stage": 3,
+  "stageBudget": [
+    240,
+    360,
+    600
+  ],
+  "stageStepsDone": [
+    240,
+    360,
+    600
+  ],
+  "globalSteps": 1200,
+  "budget": 1200,
+  "episodes": 4,
+  "learnCalls": 62,
+  "criticGradientSteps": 124,
+  "actorGradientSteps": 31,
+  "wallSeconds": 84.3382677,
+  "trainingSeconds": 53.9035344,
+  "stepsPerSecond": 20.867025836436309,
+  "recent": {
+    "window": 4,
+    "meanReturn": -4.2452380348673016,
+    "successRate": 0,
+    "meanWaypoints": 0,
+    "timeouts": 1,
+    "jointLimits": 0,
+    "collisions": 0,
+    "truncated": 3
+  },
+  "lastCheckpoint": {
+    "id": "ckpt-0001200",
+    "globalSteps": 1200,
+    "savedAt": "2026-12-12T01:00:34"
+  },
+  "stopRequested": false,
+  "message": "All stages used their full budget; policy.mat saved",
+  "error": "",
+  "pid": 80952,
+  "startedAt": "2026-12-12T00:59:13",
+  "updatedAt": "2026-12-12T01:00:37"
+}

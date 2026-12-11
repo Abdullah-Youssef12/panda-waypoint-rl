@@ -1,0 +1,7 @@
+C:\Users\ahmed medhat\AppData\Local\Temp\claude\s\808538791385\scratchpad\origta\train_agent.m
+sac stage 1: 120 steps (seed 31)
+sac stage 2: 180 steps (seed 32)
+sac stage 3: 300 steps (seed 33)
+SACOLD D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\sac-smoke-20261212-010709-865 192.6 s
+SACEQUAL 1 over 94480 parameters
+SACDONE

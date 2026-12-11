@@ -1,0 +1,49 @@
+{
+  "schema": "td3-checkpoints/1",
+  "runId": "td3-dev-20261212-010038-519",
+  "latest": "ckpt-0001620",
+  "checkpoints": [
+    {
+      "id": "ckpt-0001200",
+      "kind": "stage-end",
+      "stage": 1,
+      "stageSteps": 1200,
+      "globalSteps": 1200,
+      "episode": 3,
+      "learnCallsTotal": 18,
+      "savedAt": "2026-12-12T01:02:41",
+      "file": "checkpoints/ckpt-0001200/agent.mat",
+      "bytes": 1.574836E+6,
+      "verified": true,
+      "contents": {
+        "experienceBuffer": true,
+        "optimizer": true,
+        "targets": true,
+        "rngState": true
+      },
+      "sharedSource": "9c5c60ed12891f78ed0ac10d59ce8ae770a8ae41f4878bf6eb3ac827fcf9b2b0",
+      "spec": "ec2dde92f57d191f954f6a9eb68f31128697e56f4b5adecd5716f034774126e0"
+    },
+    {
+      "id": "ckpt-0001620",
+      "kind": "stop",
+      "stage": 2,
+      "stageSteps": 420,
+      "globalSteps": 1620,
+      "episode": 5,
+      "learnCallsTotal": 43,
+      "savedAt": "2026-12-12T01:03:17",
+      "file": "checkpoints/ckpt-0001620/agent.mat",
+      "bytes": 1.626179E+6,
+      "verified": true,
+      "contents": {
+        "experienceBuffer": true,
+        "optimizer": true,
+        "targets": true,
+        "rngState": true
+      },
+      "sharedSource": "9c5c60ed12891f78ed0ac10d59ce8ae770a8ae41f4878bf6eb3ac827fcf9b2b0",
+      "spec": "ec2dde92f57d191f954f6a9eb68f31128697e56f4b5adecd5716f034774126e0"
+    }
+  ]
+}

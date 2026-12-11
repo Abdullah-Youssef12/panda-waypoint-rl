@@ -1,0 +1,51 @@
+G2START 12-Dec-2026 00:51:44
+         From           Kind      MaxWeightGap    ReturnGap                                                                         Run                                                                     
+    ______________    ________    ____________    _________    _____________________________________________________________________________________________________________________________________________
+
+    "ckpt-0000600"    "resume"              0            0     "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005208-153"
+    "ckpt-0001000"    "resume"        0.16556      0.16416     "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005516-390"
+    "ckpt-0001500"    "resume"              0            0     "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005719-821"
+    "ckpt-0002300"    "resume"     4.8429e-08        7e-09     "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005844-346"
+
+RESUMECHECK done, buffer 600
+WARM D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005911-993 kind=warm-start
+    {'counters, curriculum and stage budgets restart at stage 1'                    }
+    {'settings differ from td3-dev-20261212-002232-392 in mode, budget or overrides'}
+
+LAUNCHED D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010038-519
+BEFORESTOP status=running steps=1600 after 151 s
+STOPPED status=stopped steps=1620 stopLatency=10.1 s policy=0
+          Id             Kind        Stage    StageSteps    GlobalSteps    Episode    LearnCallsTotal           SavedAt             Bytes       Verified                                                                                          File                                                                                      
+    ______________    ___________    _____    __________    ___________    _______    _______________    _____________________    __________    ________    ________________________________________________________________________________________________________________________________________________________________________________
+
+    "ckpt-0001200"    "stage-end"      1         1200          1200           3             18           "2026-12-12T01:02:41"    1.5748e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010038-519\checkpoints\ckpt-0001200\agent.mat"
+    "ckpt-0001620"    "stop"           2          420          1620           5             43           "2026-12-12T01:03:17"    1.6262e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010038-519\checkpoints\ckpt-0001620\agent.mat"
+
+WORKERALIVE 1
+RESUMED D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010326-839 kind=resume status=completed steps=6000
+    {'train() starts a new call for the rest of the stage, so MATLAB's own loop counters restart (exploration noise and update phase may differ)'}
+    {'the episode cut by the stop was stored as terminal'                                                                                        }
+
+TD3 telemetry checks passed
+                 RunId                  Mode              Name               Status        GlobalSteps    Budget    LastCheckpoint          StartedAt                                                                              Folder                                                                     
+    _______________________________    _______    ____________________    _____________    ___________    ______    ______________    _____________________    _______________________________________________________________________________________________________________________________________________
+
+    "td3-dev-20261212-010326-839"      "dev"      "gate2-stop"            "completed"          6000        6000     "ckpt-0006000"    "2026-12-12T01:03:27"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010326-839"  
+    "td3-dev-20261212-010204-655"      "dev"      "dev-tuned-v1"          "running"            6800       30000     "ckpt-0006000"    "2026-12-12T01:02:05"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010204-655"  
+    "td3-dev-20261212-010038-519"      "dev"      "gate2-stop"            "stopped"            1620        6000     "ckpt-0001620"    "2026-12-12T01:00:56"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-010038-519"  
+    "td3-dev-20261212-005911-993"      "dev"      "gate2-warm"            "completed"          1200        1200     "ckpt-0001200"    "2026-12-12T00:59:13"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005911-993"  
+    "td3-dev-20261212-005844-346"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:58:44"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005844-346"  
+    "td3-dev-20261212-005719-821"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:57:20"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005719-821"  
+    "td3-dev-20261212-005516-390"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:55:17"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005516-390"  
+    "td3-dev-20261212-005208-153"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:52:11"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-005208-153"  
+    "td3-dev-20261212-003049-887"      "dev"      "baseline-defaults"     "completed"         30000       30000     "ckpt-0030000"    "2026-12-12T00:30:50"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-003049-887"  
+    "td3-dev-20261212-002906-604"      "dev"      "dev-tuned-v1-short"    "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:29:06"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002906-604"  
+    "td3-dev-20261212-002232-392"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:22:32"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392"  
+    "td3-dev-20261212-001224-658"      "dev"      "gate1-short"           "completed"          3000        3000     "ckpt-0003000"    "2026-12-12T00:12:25"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-001224-658"  
+    "td3-smoke-20261212-000250-043"    "smoke"    "baseline-defaults"     "completed"           600         600     "ckpt-0000600"    "2026-12-12T00:02:50"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-000250-043"
+    "td3-smoke-20261211-235423-116"    ""         ""                      "train_agent"         NaN         NaN     ""                ""                       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-235423-116"
+    "td3-smoke-20261211-234345-998"    "smoke"    "baseline-defaults"     "completed"           600         600     "ckpt-0000600"    "2026-12-11T23:43:48"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-234345-998"
+    "td3-smoke-20261211-233909-580"    ""         ""                      "unreadable"          NaN         NaN     ""                ""                       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-233909-580"
+
+ALLDONE
+G2END 12-Dec-2026 01:06:42

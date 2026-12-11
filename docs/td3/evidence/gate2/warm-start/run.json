@@ -1,0 +1,224 @@
+{
+  "schema": "td3-run/1",
+  "runId": "td3-dev-20261212-005911-993",
+  "mode": "dev",
+  "name": "gate2-warm",
+  "createdAt": "2026-12-12T00:59:14",
+  "spec": {
+    "schema": "td3-spec/1",
+    "mode": "dev",
+    "name": "gate2-warm",
+    "budget": 1200,
+    "checkpointEvery": 1000,
+    "traceEvery": 1,
+    "monitor": false,
+    "overrides": {},
+    "approvalNote": "",
+    "resumeFrom": "D:\\University\\Selected Topics in Robotics and AI MCT464\\Reinforcement Learning Project\\panda-waypoint-rl\\output\\td3-dev-20261212-002232-392"
+  },
+  "stageSteps": [
+    240,
+    360,
+    600
+  ],
+  "budget": 1200,
+  "seeds": {
+    "agent": 401,
+    "train": [
+      31,
+      32,
+      33
+    ]
+  },
+  "configuration": {
+    "approved": false,
+    "dt": 0.05,
+    "positionTolerance": 0.02,
+    "holdSeconds": 0.5,
+    "holdSteps": 10,
+    "maxSteps": 400,
+    "maxIncrement": [
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01
+    ],
+    "startCenter": [
+      0,
+      -0.785,
+      0,
+      -2.356,
+      0,
+      1.571,
+      0.785
+    ],
+    "startSpread": [
+      0.12,
+      0.1,
+      0.1,
+      0.12,
+      0.1,
+      0.1,
+      0.1
+    ],
+    "gripper": [
+      0.04,
+      0.04
+    ],
+    "toolFrame": "panda_hand_tcp",
+    "toolOffset": 0.1034,
+    "workspaceMin": [
+      0.3,
+      -0.3,
+      0.15
+    ],
+    "workspaceMax": [
+      0.65,
+      0.3,
+      0.6
+    ],
+    "segmentRange": [
+      [
+        0.045,
+        0.105
+      ],
+      [
+        0.045,
+        0.105
+      ],
+      [
+        0.06,
+        0.165
+      ]
+    ],
+    "routeSpread": [
+      0.28,
+      0.18,
+      0.22,
+      0.18,
+      0.2,
+      0.16,
+      0.18
+    ],
+    "trainSeeds": [
+      31,
+      32,
+      33
+    ],
+    "validationSeed": 101,
+    "baselineSeed": 102,
+    "tuningSeed": 201,
+    "evaluationSeed": 301,
+    "agentSeed": 401,
+    "budget": 300000,
+    "stageShares": [
+      0.2,
+      0.3,
+      0.5
+    ],
+    "hiddenUnits": 128,
+    "reward": {
+      "progressPerMetre": 20,
+      "hold": 0.05,
+      "waypoint": 4,
+      "success": 8,
+      "actionChange": 0.01,
+      "stepCost": 0.01,
+      "failure": 12,
+      "timeout": 4
+    },
+    "workspaceSamples": 20000,
+    "workspaceSeed": 464128
+  },
+  "agentOptions": {
+    "ExplorationModel": {
+      "Mean": 0,
+      "StandardDeviationDecayRate": 0,
+      "StandardDeviation": 0.31622776601683794,
+      "StandardDeviationMin": 0.1,
+      "LowerLimit": null,
+      "UpperLimit": null,
+      "class": "rl.option.GaussianActionNoise"
+    },
+    "TargetPolicySmoothModel": {
+      "Mean": 0,
+      "StandardDeviationDecayRate": 0,
+      "StandardDeviation": 0.44721359549995793,
+      "StandardDeviationMin": 0.1,
+      "LowerLimit": -0.5,
+      "UpperLimit": 0.5,
+      "class": "rl.option.GaussianActionNoise"
+    },
+    "ActorOptimizerOptions": {
+      "LearnRate": 0.01,
+      "GradientThreshold": null,
+      "GradientThresholdMethod": "l2norm",
+      "L2RegularizationFactor": 0.0001,
+      "Algorithm": "adam",
+      "OptimizerParameters": {
+        "Momentum": "Not applicable",
+        "Epsilon": 1E-8,
+        "GradientDecayFactor": 0.9,
+        "SquaredGradientDecayFactor": 0.999,
+        "class": "rl.option.OptimizerParameters"
+      },
+      "class": "rl.option.rlOptimizerOptions"
+    },
+    "CriticOptimizerOptions": {
+      "LearnRate": 0.01,
+      "GradientThreshold": null,
+      "GradientThresholdMethod": "l2norm",
+      "L2RegularizationFactor": 0.0001,
+      "Algorithm": "adam",
+      "OptimizerParameters": {
+        "Momentum": "Not applicable",
+        "Epsilon": 1E-8,
+        "GradientDecayFactor": 0.9,
+        "SquaredGradientDecayFactor": 0.999,
+        "class": "rl.option.OptimizerParameters"
+      },
+      "class": "rl.option.rlOptimizerOptions"
+    },
+    "BatchDataRegularizerOptions": [],
+    "TargetSmoothFactor": 0.005,
+    "TargetUpdateFrequency": 2,
+    "ResetExperienceBufferBeforeTraining": false,
+    "SequenceLength": 1,
+    "MiniBatchSize": 64,
+    "NumStepsToLookAhead": 1,
+    "ExperienceBufferLength": 10000,
+    "SampleTime": 1,
+    "DiscountFactor": 0.99,
+    "InfoToSave": {
+      "ExperienceBuffer": true,
+      "Optimizer": true,
+      "PolicyState": true,
+      "Target": true
+    },
+    "PolicyUpdateFrequency": 2,
+    "NumWarmStartSteps": 64,
+    "MaxMiniBatchPerEpoch": 100,
+    "NumEpoch": 1,
+    "LearningFrequency": -1
+  },
+  "overrides": {},
+  "resume": {
+    "kind": "warm-start",
+    "from": "D:\\University\\Selected Topics in Robotics and AI MCT464\\Reinforcement Learning Project\\panda-waypoint-rl\\output\\td3-dev-20261212-002232-392\\checkpoints\\ckpt-0003000",
+    "fromRun": "td3-dev-20261212-002232-392",
+    "fromGlobalSteps": 3000,
+    "missing": [
+      "counters, curriculum and stage budgets restart at stage 1",
+      "settings differ from td3-dev-20261212-002232-392 in mode, budget or overrides"
+    ]
+  },
+  "monitor": false,
+  "matlab": "26.1.0.3346908 (R2026a) Update 5",
+  "computer": "PCWIN64",
+  "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "cores": 14,
+  "sharedSource": "9c5c60ed12891f78ed0ac10d59ce8ae770a8ae41f4878bf6eb3ac827fcf9b2b0"
+}
