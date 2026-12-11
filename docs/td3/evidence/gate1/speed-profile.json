@@ -1,0 +1,57 @@
+{
+  "caseBuild": [
+    {
+      "stage": 1,
+      "cases": 1,
+      "seconds": 0.514041,
+      "meanSamplingAttempts": 1
+    },
+    {
+      "stage": 2,
+      "cases": 50,
+      "seconds": 20.8283844,
+      "meanSamplingAttempts": 1.46
+    },
+    {
+      "stage": 3,
+      "cases": 50,
+      "seconds": 75.9402885,
+      "meanSamplingAttempts": 1.8
+    }
+  ],
+  "reset": {
+    "meanSeconds": 0.53481390800000006,
+    "maxSeconds": 3.1400549,
+    "meanRouteChecks": 138.2,
+    "secondsPerRouteCheck": 0.0038698546164978296
+  },
+  "step": {
+    "samples": 400,
+    "fullTaskStepSeconds": 0.0033323346499999971,
+    "clipSeconds": 9E-7,
+    "jointLimitSeconds": 1.1E-6,
+    "selfCollisionSeconds": 0.0030041405,
+    "fkSeconds": 0.00017811025000000002,
+    "observationSeconds": 1.6E-6,
+    "explorationActionSeconds": 0.00071105,
+    "greedyActionSeconds": 0.0005647,
+    "safetyShareOfTaskStep": 0.90184234647621675
+  },
+  "train": {
+    "envSteps": 2000,
+    "episodes": 5,
+    "seconds": 14.9880373,
+    "stepsPerSecond": 133.43975331579938,
+    "envStepSeconds": 6.6044722999999914,
+    "envResetSeconds": 1.3173011999999997,
+    "actionSecondsEstimate": 1.4221,
+    "learnCalls": 61,
+    "learnAndLoopSeconds": 5.6441638000000083,
+    "secondsPerLearnCall": 0.0925272754098362
+  },
+  "machine": {
+    "matlab": "26.1.0.3346908 (R2026a) Update 5",
+    "cores": 14,
+    "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel"
+  }
+}

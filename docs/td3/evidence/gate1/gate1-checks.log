@@ -1,0 +1,87 @@
+
+ans =
+
+  uint64
+
+   90108
+
+SAC
+   128   128     7     7
+
+     2
+
+SAC
+   128   128   128     1
+
+     2
+
+SAC
+   128   128   128     1
+
+     2
+
+TD3
+   128   128     7
+
+     2
+
+TD3
+   128   128   128     1
+
+     2
+
+TD3
+   128   128   128     1
+
+     2
+
+D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\agent-interfaces-20261212-002228-881
+        Pose           X            Y            Z        TcpX         TcpY         TcpZ      ParentOnlyCollision    AdoptedPolicyCollision
+    ____________    _______    ___________    _______    _______    ___________    _______    ___________________    ______________________
+
+    "home"           0.3595    -2.0982e-12     0.6435     0.2561    -2.6045e-12     0.6435           true                    true          
+    "task-start"    0.30702    -5.2213e-12    0.59027    0.30702    -5.9376e-12    0.48687           true                    false         
+
+  Reusing reuse-fixture-20261212-002231-368-20261212-002231-529
+Cache checks passed: reuse, settings change, file damage and stale source.
+REGRESSION ok
+DEV D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392 127.8 s
+
+Episode,GlobalStep,LearnCalls,LearnCallsTotal,CriticGradientStepsTotal,ActorGradientStepsTotal,CriticLoss1,CriticLoss2,ActorLoss,MeanAbsTDError,MeanTDTarget
+1,400,6,6,12,3,0.1698611303,0.2304883348,-0.01024695734,0.4639123652,-0.02523913255
+2,600,0,6,12,3,NaN,NaN,NaN,NaN,NaN
+3,1000,15,21,42,10,0.02836429859,0.03241153111,0.07900268451,0.1353565923,-0.03860848149
+4,1400,21,42,84,21,0.02512785424,0.02511319554,0.04651654673,0.1042297647,-0.03992662753
+5,1500,0,42,84,21,NaN,NaN,NaN,NaN,NaN
+6,1900,29,71,142,35,0.02402931595,0.02405614358,0.04825233595,0.09851357207,-0.04216013698
+7,2300,35,106,212,53,0.02419903489,0.02419383151,0.05561535226,0.09649968974,-0.05236453996
+8,2700,42,148,296,74,0.02379085311,0.02365582679,0.0635195559,0.09594890185,-0.05848414448
+9,3000,0,148,296,74,NaN,NaN,NaN,NaN,NaN
+Run td3-dev-20261212-002232-392: 9 episodes, 148 learn calls, files consistent
+TD3 telemetry checks passed
+          Id             Kind        Stage    StageSteps    GlobalSteps    Episode    LearnCallsTotal           SavedAt             Bytes       Verified                                                                                          File                                                                                      
+    ______________    ___________    _____    __________    ___________    _______    _______________    _____________________    __________    ________    ________________________________________________________________________________________________________________________________________________________________________________
+
+    "ckpt-0000600"    "stage-end"      1          600           600           2               6          "2026-12-12T00:22:48"    1.5038e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0000600\agent.mat"
+    "ckpt-0001000"    "periodic"       2          400          1000           3              21          "2026-12-12T00:23:40"     1.554e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0001000\agent.mat"
+    "ckpt-0001500"    "stage-end"      2          900          1500           5              42          "2026-12-12T00:23:47"    1.6134e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0001500\agent.mat"
+    "ckpt-0002300"    "periodic"       3          800          2300           7             106          "2026-12-12T00:24:32"    1.7063e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0002300\agent.mat"
+    "ckpt-0003000"    "stage-end"      3         1500          3000           9             148          "2026-12-12T00:24:39"    1.7889e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0003000\agent.mat"
+
+{Error using jsondecode
+JSON syntax error at line 1, column 1 (character 1): expected value but found ''.
+
+Error in td3_run_state (line 13)
+s = jsondecode(fileread(file));
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error in td3_list_runs (line 12)
+    s = td3_run_state(folder);
+        ^^^^^^^^^^^^^^^^^^^^^
+Error in g2b (line 10)
+type(fullfile(dDev,"learning.csv")); checkTD3Telemetry(dDev); disp(td3_checkpoints(dDev)); disp(td3_list_runs())
+                                                                                                ^^^^^^^^^^^^^^^
+Error in run (line 100)
+evalin('caller', strcat(scriptStem, ';'));
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+} 
+ERROR: MATLAB error Exit Status: 0x00000001

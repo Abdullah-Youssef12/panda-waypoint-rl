@@ -1,0 +1,48 @@
+{
+  "schema": "td3-state/1",
+  "runId": "td3-dev-20261212-003049-887",
+  "mode": "dev",
+  "name": "baseline-defaults",
+  "status": "completed",
+  "stage": 3,
+  "stageBudget": [
+    6000,
+    9000,
+    15000
+  ],
+  "stageStepsDone": [
+    6000,
+    9000,
+    15000
+  ],
+  "globalSteps": 30000,
+  "budget": 30000,
+  "episodes": 76,
+  "learnCalls": 6551,
+  "criticGradientSteps": 13102,
+  "actorGradientSteps": 3275,
+  "wallSeconds": 1870.4357278,
+  "trainingSeconds": 1824.9248086,
+  "stepsPerSecond": 12.941131212544047,
+  "recent": {
+    "window": 20,
+    "meanReturn": -8.6995225697730909,
+    "successRate": 0,
+    "meanWaypoints": 0,
+    "timeouts": 19,
+    "jointLimits": 0,
+    "collisions": 0,
+    "truncated": 1
+  },
+  "lastCheckpoint": {
+    "id": "ckpt-0030000",
+    "globalSteps": 30000,
+    "savedAt": "2026-12-12T01:01:56"
+  },
+  "stopRequested": false,
+  "message": "All stages used their full budget; policy.mat saved",
+  "error": "",
+  "pid": 43220,
+  "startedAt": "2026-12-12T00:30:50",
+  "updatedAt": "2026-12-12T01:02:00"
+}

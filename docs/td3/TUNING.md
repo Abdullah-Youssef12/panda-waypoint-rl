@@ -13,6 +13,60 @@ Ahmed's rule, via Helios. It's applied to the two 30k development runs `dev-tune
 
 The reward chosen here becomes the team's reward: Progress 4's SAC uses the same reward, budget and seeds.
 
+How the rule is run: rule 1 decides if the waypoint totals differ. If both totals are 0, rule 4 decides. Otherwise rules 2 and 3 break the tie. The script that applies it and launches the Progress 3 run is `docs/td3/evidence/tuning/select-and-launch.m`. Rule 2 and 3 numbers are reported either way.
+
 ## 2. Outcome
 
-RESULT_PENDING
+Applied on 12 Dec 2026, about 01:46, by `docs/td3/evidence/tuning/select-and-launch.m` (log line: `RULE v1 waypoints=0 medianMinErrS3=0.0743 violations=23 | v2 waypoints=0 medianMinErrS3=0.0790 violations=24`).
+
+| Metric (rule) | v1 (`td3-dev-20261212-010204-655`) | v2 (`td3-dev-20261212-011915-595`) |
+|---|---|---|
+| Waypoints over all episodes (1) | 0 | 0 |
+| Median stage-3 `MinErrorM` (2) | 0.0743 m | 0.0790 m |
+| Joint-limit + self-collision episodes (3) | 23 | 24 |
+
+**Choice: v2** (`progressPerMetre` 50, `waypoint` 10; everything else as the shared reward), by **rule 4**: neither run reached a waypoint. Rules 2 and 3 would have favoured v1 by small margins (4.7 mm and one episode), but the rule as written sends a 0–0 waypoint tie to rule 4. Neither result is evidence that one reward learns better than the other at 30k steps.
+
+Comparison with the 30k baseline (per stage: episodes, outcomes, mean progress reward, best and median min-error, waypoints; whole-run steps/s from `trainingSeconds`). Full table: `docs/td3/evidence/tuning/baseline-v1-v2.csv`; plot `baseline-v1-v2-30k.png`.
+
+| Run | Stage | Episodes | Timeout / joint limit / self-collision / truncated | Mean progress reward | Best / median min-error (m) | Waypoints | Steps/s |
+|---|---|---|---|---|---|---|---|
+| baseline | 1 | 15 | 15 / 0 / 0 / 0 | −2.50 | 0.0085 / 0.033 | 0 | 16.4 |
+| baseline | 2 | 23 | 22 / 0 / 0 / 1 | −2.05 | 0.0072 / 0.031 | 1 | |
+| baseline | 3 | 38 | 37 / 0 / 0 / 1 | −1.48 | 0.0101 / 0.063 | 0 | |
+| v1 | 1 | 28 | 4 / 15 / 8 / 1 | −9.14 | 0.0240 / 0.048 | 0 | 30.8 |
+| v1 | 2 | 23 | 22 / 0 / 0 / 1 | −0.68 | 0.0194 / 0.065 | 0 | |
+| v1 | 3 | 38 | 37 / 0 / 0 / 1 | −0.14 | 0.0232 / 0.074 | 0 | |
+| v2 | 1 | 29 | 4 / 16 / 8 / 1 | −22.48 | 0.0326 / 0.047 | 0 | 23.9 |
+| v2 | 2 | 23 | 22 / 0 / 0 / 1 | −1.49 | 0.0218 / 0.064 | 0 | |
+| v2 | 3 | 38 | 37 / 0 / 0 / 1 | −0.36 | 0.0230 / 0.079 | 0 | |
+
+No run had a success. v2's progress reward is on a 2.5× larger scale (50 vs 20 per metre), so its progress rewards are not comparable to the other two in absolute terms; progress in metres per episode is in the CSV (`MeanProgressM`). The `truncated` episode per stage is the episode cut at the stage budget.
+
+## 3. Trial log (every TD3 run, failed ones included)
+
+All runs use the starter network sizes, `maxIncrement` ±0.01 rad, training seeds 31/32/33 per stage, agent seed 401 and stage shares 0.20/0.30/0.50. "Defaults" means the starter TD3 options; "v1" means Ahmed's approved TD3-only agent overrides (exploration std 0.003 → min 0.001, decay 1e-5; target smoothing std 0.002 (min 0.002), clip ±0.005; learn rates 1e-3; buffer 1e6; 2000 warm-start steps). `TargetSmoothStdMin` 0.002 is an addition of ours: R2026a's default floor (0.1 rad) would otherwise override the approved 0.002.
+
+| Run folder (`output/`) | Name | Purpose | Steps | Result | Notes |
+|---|---|---|---|---|---|
+| `td3-smoke-20261211-233909-580` | baseline-defaults | first smoke of the runner | 300 of 600 | **failed** at the stage-2 end | "JSON syntax error … found ''": the runner read a JSON file that was empty at that moment; `state.json` was left unreadable. Fixed in the runner before the next smoke |
+| `td3-smoke-20261211-234345-998` | baseline-defaults | smoke, 600 steps | 600 | completed | 1.0 steps/s: first run pays model/cache setup; 600 steps never learn (no episode end after the last cut) |
+| `td3-smoke-20261211-235423-116` | (train_agent) | smoke through the shared `train_agent` path | 600 | completed, old layout | no `state.json`/`run.json`: written by `train_agent` itself, not the TD3 runner |
+| `td3-smoke-20261212-000250-043` | baseline-defaults | smoke after fixes | 600 | completed | 10.8 steps/s |
+| `td3-dev-20261212-001224-658` | gate1-short | Gate 1 short run | 3000 | completed | 50 steps/s (overlapped other MATLAB work) |
+| `td3-dev-20261212-002232-392` | gate1-short | Gate 1 short run, alone | 3000 | completed | 113 steps/s, 148 learn calls |
+| `td3-dev-20261212-002906-604` | dev-tuned-v1-short | v1 settings, short | 3000 | completed | 39 steps/s, 233 learn calls; learning starts at step 2019 (warm start) |
+| `td3-dev-20261212-003049-887` | baseline-defaults | 30k baseline | 30000 | completed | 16.4 steps/s (whole-run average); actions saturated at ±0.01 rad 97.5 % of steps; 1 waypoint in the run |
+| `td3-dev-20261212-005208-153` … `005844-346` (4 runs) | gate1-short | Gate 2 resume tests from ckpt-600/1000/1500/2300 | 3000 each | completed | stage-boundary resumes exact; mid-stage (ckpt-1000) differs by 0.17 (actor update parity) |
+| `td3-dev-20261212-005911-993` | gate2-warm | Gate 2 warm start | 1200 | completed | labelled `kind=warm-start` |
+| `td3-dev-20261212-010038-519` | gate2-stop | Gate 2 stop request | 1620 of 6000 | **stopped** (by design) | 10.1 s stop latency; checkpoint `ckpt-0001620 (stop)`, no `policy.mat` |
+| `td3-dev-20261212-010326-839` | gate2-stop | Gate 2 resume after the stop | 6000 | completed | continues at episode 6, stage-2 step 420 |
+| `td3-dev-20261212-010204-655` | dev-tuned-v1 | 30k, v1 agent settings | 30000 | completed | 30.8 steps/s (whole-run average; overlapped Gate 2 and SAC checks); 0 waypoints; 15 joint-limit, 8 self-collision episodes early, then all timeouts |
+| `td3-dev-20261212-011915-595` | dev-tuned-v2-reward | 30k, v1 settings + reward progressPerMetre 50, waypoint 10 | 30000 | completed | 23.9 steps/s (whole-run average); 0 waypoints; 16 joint-limit, 8 self-collision episodes in stage 1, then all timeouts. Its worker printed two `onCleanup` warnings at exit because `td3_train.m` was edited while it ran; `run.lock` was left behind (stale, process gone) and is kept as found |
+| `td3-dev-20261212-014624-317` | p3-td3-300k-v2 | Progress 3 run: fresh, v1 agent settings + v2 reward, launched by `select-and-launch.m` | 300000 | running (started 01:46) | checkpoints every 10k; `run.json.source` records TD3 digest `5368e931…`, commit `6941f43`, uncommitted TD3 diff empty (only the GUI folder and `td3_replay.m`, owned by Hephaestus, untracked); copies under `source/` |
+
+## 4. Failure modes seen so far
+
+- **Baseline (starter TD3 options) saturates.** The starter exploration noise (standard deviation 0.316 rad with decay rate 0, so it stays at 0.316; its minimum is 0.1 rad; both recorded in `run.json.agentOptions`; against a ±0.01 rad action) clips almost every action to the bound: 97.5 % of steps at ±0.01 rad. The arm moves at full speed in noise-chosen directions; only 1 waypoint in 30k steps, and learning costs 0.25 s per call, so the run is slow (16.4 steps/s whole-run average).
+- **v1 drives into limits, then stops moving.** With exploration scaled to the action (std 0.003) saturation falls to under 0.1 %. Early episodes end on joint limits (15) and self-collisions (8); after that the policy learns that small motions avoid the failure penalty and settles into near-still timeouts (mean |increment| 0.002 rad), with progress reward near 0.
+- **v2 (stronger reward) fails the same way.** Raising progressPerMetre 20 → 50 and waypoint 4 → 10 did not change the pattern: 24 safety terminations in stage 1 (16 joint limit, 8 self-collision; v1 had 23), then 37 of 38 stage-3 episodes time out with near-zero motion. Stage-3 median min-error 0.079 m (v1 0.074 m); best min-error over the run 0.022 m, just outside the 0.02 m position tolerance (v1 0.019 m in stage 2: inside it once, but without holding the dwell, so no waypoint). Within 30k steps neither reward gets the policy to commit to a target. The last ten episodes of v1 and v2 are near-identical (same cases, same min-errors within 1 mm), which suggests the policy has collapsed to a near-still action rather than a reward-specific behaviour.

@@ -1,0 +1,12 @@
+Time,GlobalStep,Event,Detail
+2026-12-11T23:43:48,0,start,"smoke baseline-defaults, budget 600"
+2026-12-11T23:44:19,0,stage-start,"stage 1, 120 steps, seed 31"
+2026-12-11T23:44:44,120,stage-end,"stage 1 complete, 120 steps"
+2026-12-11T23:44:47,120,checkpoint,ckpt-0000120 (stage-end)
+2026-12-11T23:47:16,120,stage-start,"stage 2, 180 steps, seed 32"
+2026-12-11T23:47:31,300,stage-end,"stage 2 complete, 180 steps"
+2026-12-11T23:47:33,300,checkpoint,ckpt-0000300 (stage-end)
+2026-12-11T23:52:12,300,stage-start,"stage 3, 300 steps, seed 33"
+2026-12-11T23:52:33,600,stage-end,"stage 3 complete, 300 steps"
+2026-12-11T23:52:34,600,checkpoint,ckpt-0000600 (stage-end)
+2026-12-11T23:52:35,600,completed,"600 steps, 526.7 s"

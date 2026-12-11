@@ -1,0 +1,47 @@
+{
+  "schema": "td3-state/1",
+  "runId": "td3-smoke-20261211-234345-998",
+  "mode": "smoke",
+  "name": "baseline-defaults",
+  "status": "completed",
+  "stage": 3,
+  "stageBudget": [
+    120,
+    180,
+    300
+  ],
+  "stageStepsDone": [
+    120,
+    180,
+    300
+  ],
+  "globalSteps": 600,
+  "budget": 600,
+  "episodes": 3,
+  "learnCalls": 0,
+  "criticGradientSteps": 0,
+  "actorGradientSteps": 0,
+  "wallSeconds": 526.7484343,
+  "stepsPerSecond": 1.0100719135681597,
+  "recent": {
+    "window": 3,
+    "meanReturn": -2.3430300338685033,
+    "successRate": 0,
+    "meanWaypoints": 0,
+    "timeouts": 0,
+    "jointLimits": 0,
+    "collisions": 0,
+    "truncated": 3
+  },
+  "lastCheckpoint": {
+    "id": "ckpt-0000600",
+    "globalSteps": 600,
+    "savedAt": "2026-12-11T23:52:33"
+  },
+  "stopRequested": false,
+  "message": "All stages used their full budget; policy.mat saved",
+  "error": "",
+  "pid": 34176,
+  "startedAt": "2026-12-11T23:43:48",
+  "updatedAt": "2026-12-11T23:52:35"
+}

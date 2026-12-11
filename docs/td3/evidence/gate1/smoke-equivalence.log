@@ -1,0 +1,88 @@
+EQUAL ref==off 1, ref==mon 1, ref==fresh 1
+NPARAM 93577
+DEV D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-001224-658 330.9 s
+                 schema: 'td3-state/1'
+                  runId: 'td3-dev-20261212-001224-658'
+                   mode: 'dev'
+                   name: 'gate1-short'
+                 status: 'completed'
+                  stage: 3
+            stageBudget: [31 double]
+         stageStepsDone: [31 double]
+            globalSteps: 3000
+                 budget: 3000
+               episodes: 9
+             learnCalls: 106
+    criticGradientSteps: 212
+     actorGradientSteps: 53
+            wallSeconds: 329.3878
+        trainingSeconds: 70.3907
+         stepsPerSecond: 50.4322
+                 recent: [11 struct]
+         lastCheckpoint: [11 struct]
+          stopRequested: 0
+                message: 'All stages used their full budget; policy.mat saved'
+                  error: ''
+                    pid: 50636
+              startedAt: '2026-12-12T00:12:25'
+              updatedAt: '2026-12-12T00:17:55'
+
+           window: 9
+       meanReturn: -7.7655
+      successRate: 0
+    meanWaypoints: 0
+         timeouts: 6
+      jointLimits: 0
+       collisions: 0
+        truncated: 3
+
+
+Episode,GlobalStep,LearnCalls,LearnCallsTotal,CriticGradientStepsTotal,ActorGradientStepsTotal,CriticLoss1,CriticLoss2,ActorLoss,MeanAbsTDError,MeanTDTarget
+1,400,6,6,12,3,0.1698611303,0.2304883348,-0.01024695734,0.4639123652,-0.02523913255
+2,600,0,6,12,3,NaN,NaN,NaN,NaN,NaN
+3,1000,15,15,30,7,0.02836429859,0.03241153111,0.07900268451,0.1353565923,-0.03860848149
+4,1400,21,36,72,18,0.02512785424,0.02511319554,0.04651654673,0.1042297647,-0.03992662753
+5,1500,0,36,72,18,NaN,NaN,NaN,NaN,NaN
+6,1900,29,29,58,14,0.02402931595,0.02405614358,0.04825233595,0.09851357207,-0.04216013698
+7,2300,35,64,128,32,0.02419903489,0.02419383151,0.05561535226,0.09649968974,-0.05236453996
+8,2700,42,106,212,53,0.02379085311,0.02365582679,0.0635195559,0.09594890185,-0.05848414448
+9,3000,0,106,212,53,NaN,NaN,NaN,NaN,NaN
+
+Time,GlobalStep,Event,Detail
+2026-12-12T00:12:25,0,start,"dev gate1-short, budget 3000"
+2026-12-12T00:12:38,0,stage-start,"stage 1, 600 steps, seed 31"
+2026-12-12T00:13:34,600,stage-end,"stage 1 complete, 600 steps"
+2026-12-12T00:13:37,600,checkpoint,ckpt-0000600 (stage-end)
+2026-12-12T00:16:06,600,stage-start,"stage 2, 900 steps, seed 32"
+2026-12-12T00:16:22,1000,checkpoint,ckpt-0001000 (periodic)
+2026-12-12T00:16:28,1500,stage-end,"stage 2 complete, 900 steps"
+2026-12-12T00:16:28,1500,checkpoint,ckpt-0001500 (stage-end)
+2026-12-12T00:17:38,1500,stage-start,"stage 3, 1500 steps, seed 33"
+2026-12-12T00:17:47,2300,checkpoint,ckpt-0002300 (periodic)
+2026-12-12T00:17:54,3000,stage-end,"stage 3 complete, 1500 steps"
+2026-12-12T00:17:54,3000,checkpoint,ckpt-0003000 (stage-end)
+2026-12-12T00:17:55,3000,completed,"3000 steps, 329.4 s"
+    Episode    Stage    StageEpisode    GlobalStep    StageStep    Steps    Return        Outcome       Truncated    Waypoints    FinalDwell    FinalErrorM    SaturationFraction    SimulatedSeconds    WallSeconds
+    _______    _____    ____________    __________    _________    _____    _______    _____________    _________    _________    __________    ___________    __________________    ________________    ___________
+
+       1         1           1              400          400        400     -8.8317    {'timeout'  }        0            0            0          0.098304           0.97714                 20             31.743   
+       2         1           2              600          600        200     -5.5067    {'truncated'}        1            0            0            0.2247           0.97929                 10             47.878   
+       3         2           1             1000          400        400      -8.331    {'timeout'  }        0            0            0           0.13194           0.97607                 20             235.47   
+       4         2           2             1400          800        400     -11.463    {'timeout'  }        0            0            0            0.2724           0.97893                 20             239.53   
+       5         2           3             1500          900        100     -2.9424    {'truncated'}        1            0            0           0.19471           0.98429                  5             240.67   
+       6         3           1             1900          400        400     -10.701    {'timeout'  }        0            0            0           0.22042           0.97429                 20             318.02   
+       7         3           2             2300          800        400     -11.026    {'timeout'  }        0            0            0           0.30481           0.97964                 20             321.28   
+       8         3           3             2700         1200        400     -8.0986    {'timeout'  }        0            0            0           0.15421           0.97821                 20             324.52   
+       9         3           4             3000         1500        300     -2.9897    {'truncated'}        1            0            0           0.10086           0.97571                 15             326.97   
+
+EQUAL dev==fresh 0, maxgap 0.322
+{Unrecognized function or variable 'checkTD3Telemetry'.
+
+Error in g1b (line 14)
+checkTD3Telemetry(dDev)
+^^^^^^^^^^^^^^^^^^^^^^^
+Error in run (line 100)
+evalin('caller', strcat(scriptStem, ';'));
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+} 
+ERROR: MATLAB error Exit Status: 0x00000001

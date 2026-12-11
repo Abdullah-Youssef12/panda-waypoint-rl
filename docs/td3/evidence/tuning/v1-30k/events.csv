@@ -1,0 +1,14 @@
+Time,GlobalStep,Event,Detail
+2026-12-12T01:02:05,0,start,"dev dev-tuned-v1, budget 30000"
+2026-12-12T01:02:11,0,stage-start,"stage 1, 6000 steps, seed 31"
+2026-12-12T01:05:55,6000,stage-end,"stage 1 complete, 6000 steps"
+2026-12-12T01:05:57,6000,checkpoint,ckpt-0006000 (stage-end)
+2026-12-12T01:06:00,6000,stage-start,"stage 2, 9000 steps, seed 32"
+2026-12-12T01:08:54,10000,checkpoint,ckpt-0010000 (periodic)
+2026-12-12T01:10:27,15000,stage-end,"stage 2 complete, 9000 steps"
+2026-12-12T01:10:28,15000,checkpoint,ckpt-0015000 (stage-end)
+2026-12-12T01:10:29,15000,stage-start,"stage 3, 15000 steps, seed 33"
+2026-12-12T01:13:33,20200,checkpoint,ckpt-0020200 (periodic)
+2026-12-12T01:18:45,30000,stage-end,"stage 3 complete, 15000 steps"
+2026-12-12T01:18:49,30000,checkpoint,ckpt-0030000 (stage-end)
+2026-12-12T01:18:52,30000,completed,"30000 steps, 1006.8 s"

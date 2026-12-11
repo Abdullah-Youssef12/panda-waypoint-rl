@@ -1,0 +1,72 @@
+TD3 telemetry checks passed
+          Id             Kind        Stage    StageSteps    GlobalSteps    Episode    LearnCallsTotal           SavedAt             Bytes       Verified                                                                                          File                                                                                      
+    ______________    ___________    _____    __________    ___________    _______    _______________    _____________________    __________    ________    ________________________________________________________________________________________________________________________________________________________________________________
+
+    "ckpt-0000600"    "stage-end"      1          600           600           2               6          "2026-12-12T00:22:48"    1.5038e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0000600\agent.mat"
+    "ckpt-0001000"    "periodic"       2          400          1000           3              21          "2026-12-12T00:23:40"     1.554e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0001000\agent.mat"
+    "ckpt-0001500"    "stage-end"      2          900          1500           5              42          "2026-12-12T00:23:47"    1.6134e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0001500\agent.mat"
+    "ckpt-0002300"    "periodic"       3          800          2300           7             106          "2026-12-12T00:24:32"    1.7063e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0002300\agent.mat"
+    "ckpt-0003000"    "stage-end"      3         1500          3000           9             148          "2026-12-12T00:24:39"    1.7889e+06     true       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392\checkpoints\ckpt-0003000\agent.mat"
+
+                 RunId                  Mode             Name               Status        GlobalSteps    Budget    LastCheckpoint          StartedAt                                                                              Folder                                                                     
+    _______________________________    _______    ___________________    _____________    ___________    ______    ______________    _____________________    _______________________________________________________________________________________________________________________________________________
+
+    "td3-smoke-20261212-000250-043"    "smoke"    "baseline-defaults"    "completed"          600          600     "ckpt-0000600"    "2026-12-12T00:02:50"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-000250-043"
+    "td3-smoke-20261211-235423-116"    ""         ""                     "train_agent"        NaN          NaN     ""                ""                       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-235423-116"
+    "td3-smoke-20261211-234345-998"    "smoke"    "baseline-defaults"    "completed"          600          600     "ckpt-0000600"    "2026-12-11T23:43:48"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-234345-998"
+    "td3-smoke-20261211-233909-580"    ""         ""                     "unreadable"         NaN          NaN     ""                ""                       "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261211-233909-580"
+    "td3-dev-20261212-002232-392"      "dev"      "gate1-short"          "completed"         3000         3000     "ckpt-0003000"    "2026-12-12T00:22:32"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-002232-392"  
+    "td3-dev-20261212-001224-658"      "dev"      "gate1-short"          "completed"         3000         3000     "ckpt-0003000"    "2026-12-12T00:12:25"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-dev-20261212-001224-658"  
+
+                     samples: 400
+         fullTaskStepSeconds: 0.0033
+                 clipSeconds: 9.0000e-07
+           jointLimitSeconds: 1.1000e-06
+        selfCollisionSeconds: 0.0030
+                   fkSeconds: 1.7811e-04
+          observationSeconds: 1.6000e-06
+    explorationActionSeconds: 7.1105e-04
+         greedyActionSeconds: 5.6470e-04
+       safetyShareOfTaskStep: 0.9018
+
+             meanSeconds: 0.5348
+              maxSeconds: 3.1401
+         meanRouteChecks: 138.2000
+    secondsPerRouteCheck: 0.0039
+
+                 envSteps: 2000
+                 episodes: 5
+                  seconds: 14.9880
+           stepsPerSecond: 133.4398
+           envStepSeconds: 6.6045
+          envResetSeconds: 1.3173
+    actionSecondsEstimate: 1.4221
+               learnCalls: 61
+      learnAndLoopSeconds: 5.6442
+      secondsPerLearnCall: 0.0925
+
+    stage    cases    seconds    meanSamplingAttempts
+    _____    _____    _______    ____________________
+
+      1        1      0.51404               1        
+      2       50       20.828            1.46        
+      3       50        75.94             1.8        
+
+PROFILE done
+{Error using assert
+Checkpoint ckpt-0000600 does not hold a TD3 agent
+
+Error in td3LoadCheckpoint (line 21)
+assert(isfield(saved,"agent") && isa(saved.agent,"rlTD3Agent") && isfield(saved,"checkpoint"), ...
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error in checkTD3Checkpoints (line 11)
+[a,c] = td3LoadCheckpoint(ck.File(1).replace("\agent.mat","").replace("/agent.mat",""));
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error in g2c (line 7)
+r = checkTD3Checkpoints(dDev); fprintf("RESUMECHECK done, buffer %d\n",r.bufferLength);
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error in run (line 100)
+evalin('caller', strcat(scriptStem, ';'));
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+} 
+ERROR: MATLAB error Exit Status: 0x00000001
