@@ -1,0 +1,451 @@
+function runDir = td3_train(spec,options)
+% Train TD3 through the shared curriculum with telemetry, checkpoints and a safe stop.
+% Same cases, seeds, stage budgets and RNG order as train_agent("td3",...): see docs/td3/CONTRACT.md.
+% Development only: assessed training stays with train_agent and its cfg.approved gate.
+arguments
+    spec (1,1) struct
+    options.RunFolder (1,1) string = ""
+end
+spec = revalidate(spec);
+cfg = projectConfig;
+
+%% 1. Own one run folder
+if options.RunFolder==""
+    runDir = string(makeRunFolder("td3-"+spec.mode));
+else
+    runDir = options.RunFolder;
+    assert(isfolder(runDir),"td3:run","Run folder does not exist: %s",runDir)
+    assert(~isfile(fullfile(runDir,"STOP_REQUEST")),"td3:run","Run folder already holds STOP_REQUEST: %s",runDir)
+end
+[~,runId] = fileparts(runDir);
+if ~isfile(fullfile(runDir,"spec.mat")), save(fullfile(runDir,"spec.mat"),"spec"), end
+paths = struct("state",fullfile(runDir,"state.json"),"events",fullfile(runDir,"events.csv"), ...
+    "episodes",fullfile(runDir,"episodes.csv"),"learning",fullfile(runDir,"learning.csv"), ...
+    "stop",fullfile(runDir,"STOP_REQUEST"),"lock",fullfile(runDir,"run.lock"), ...
+    "traces",fullfile(runDir,"traces"),"plots",fullfile(runDir,"plots"), ...
+    "checkpoints",fullfile(runDir,"checkpoints"));
+pid = matlabProcessID;
+if isfile(paths.lock)
+    other = str2double(strtrim(fileread(paths.lock)));
+    assert(other==pid || ~td3ProcessAlive(other),"td3:run","Run %s is owned by live process %d",runId,other)
+end
+writeText(paths.lock,string(pid))
+releaseLock = onCleanup(@()deleteIfOwned(paths.lock,pid));
+cellfun(@(p) mkdir(p),{paths.traces,paths.plots,paths.checkpoints});
+
+%% 2. Budget exactly as train_agent
+limits = floor(spec.budget*cumsum(cfg.stageShares));
+limits(end) = spec.budget;
+stageSteps = diff([0,limits]);
+assert(numel(stageSteps)==3 && all(stageSteps>0),"Invalid stage allocation")
+model = pandaModel(cfg);
+prior = rng;
+restoreRng = onCleanup(@()rng(prior));
+rng(cfg.agentSeed,"twister")
+
+%% 3. Telemetry state shared by the nested callbacks
+w = cfg.reward;
+traceWidth = 49+13;
+status = "starting"; message = ""; errorText = "";
+stage = 0; stageUsed = zeros(1,3); globalSteps = 0; episodes = 0; stageEpisode = 0;
+learnTotal = 0; criticTotal = 0; actorTotal = 0; learnBase = [0 0 0];
+learnBuf = zeros(0,6);              % per learn call: critic1 critic2 actor |TD| target actorUpdated
+stopRequested = false; stopReason = "";
+rows = zeros(cfg.maxSteps,traceWidth); reasons = strings(cfg.maxSteps,1); epStep = 0;
+caseId = ""; recentRows = zeros(0,8);  % Steps Return Success Waypoints Timeout Joint Coll Trunc
+startedText = nowText(); clockStart = tic; trainSeconds = 0; trainStart = tic; recentWall = zeros(0,2);
+lastCheckpoint = []; checkpointsDone = 0;
+agent = []; cases = []; counting = false;
+allCases = struct;
+td3Opts = struct;
+
+episodeHeader = ["Episode","Stage","StageEpisode","GlobalStep","StageStep","Steps","CaseId", ...
+    "Return","Outcome","Truncated","Waypoints","FinalDwell","FinalErrorM","MeanErrorM","MinErrorM", ...
+    "SaturationFraction","MeanAbsIncrementRad","SquaredActionChangeRad2","RewardProgress", ...
+    "RewardHold","RewardWaypoint","RewardSuccess","RewardActionChange","RewardStepCost", ...
+    "RewardTimeout","RewardFailure","SimulatedSeconds","WallSeconds"];
+learningHeader = ["Episode","GlobalStep","LearnCalls","LearnCallsTotal","CriticGradientStepsTotal", ...
+    "ActorGradientStepsTotal","CriticLoss1","CriticLoss2","ActorLoss","MeanAbsTDError","MeanTDTarget"];
+traceNames = ["Step","ActiveWaypoint","ErrorM","Reward","Done","Dwell",compose("Increment%d",1:7), ...
+    compose("Q%d",1:7),"X","Y","Z",compose("Requested%d",1:7),compose("Clipped%d",1:7), ...
+    compose("Candidate%d",1:7),"HoldEvent","WaypointEvent","SuccessEvent","TimeoutEvent","Completed", ...
+    "Stage","Episode","GlobalStep","ErrorBeforeM","RewardProgress","RewardHold","RewardWaypoint", ...
+    "RewardSuccess","RewardActionChange","RewardStepCost","RewardTimeout","RewardFailure","Truncated"];
+writeText(paths.episodes,strjoin(episodeHeader,",")+newline)
+writeText(paths.learning,strjoin(learningHeader,",")+newline)
+writeText(fullfile(paths.traces,"index.csv"),"Episode,Stage,CaseId,File,Outcome,Steps,GlobalStep"+newline)
+writeText(paths.events,"Time,GlobalStep,Event,Detail"+newline)
+
+%% 3b. Continue from a checkpoint: "resume" only when the run settings match, else "warm-start"
+resume = struct("kind","fresh","from","","fromRun","","fromGlobalSteps",0,"missing",{{}});
+startStage = 1; restoredRng = []; justResumed = false;
+if spec.resumeFrom~=""
+    [agent,ck,folder] = td3LoadCheckpoint(spec.resumeFrom);
+    resume.from = folder; resume.fromRun = string(ck.runId); resume.fromGlobalSteps = ck.globalSteps;
+    if all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides"]))
+        resume.kind = "resume";
+        stageUsed = ck.stageUsed; globalSteps = ck.globalSteps; episodes = ck.episode;
+        learnTotal = ck.learnCallsTotal; criticTotal = ck.criticGradientStepsTotal;
+        actorTotal = ck.actorGradientStepsTotal;
+        checkpointsDone = floor(globalSteps/spec.checkpointEvery);
+        startStage = ck.stage+(stageUsed(ck.stage)>=stageSteps(ck.stage));
+        assert(startStage<=3,"td3:resume","Checkpoint %s is the end of training: nothing to resume",ck.id)
+        if startStage==ck.stage
+            restoredRng = ck.rngState;
+            stageEpisode = ck.stageEpisode;
+            justResumed = true;   % its learning row was written before the checkpoint
+        end
+        resume.missing = ["train() starts a new call for the rest of the stage, so MATLAB's own " + ...
+            "loop counters restart (exploration noise and update phase may differ)", ...
+            ternary(ck.kind=="stop","the episode cut by the stop was stored as terminal","")];
+        resume.missing = resume.missing(resume.missing~="");
+    else
+        resume.kind = "warm-start";
+        td3ApplyOverrides(agent,spec.overrides);
+        resume.missing = ["counters, curriculum and stage budgets restart at stage 1", ...
+            "settings differ from "+ck.runId+" in mode, budget or overrides"];
+    end
+    keepFullState(agent)
+    td3Opts = td3OptionStruct(agent.AgentOptions);
+    writeRunJson()
+end
+
+try
+    %% 4. Train each stage with one train() call, like train_agent
+    setStatus("running","Preparing stage 1")
+    logEvent("start",spec.mode+" "+spec.name+", budget "+spec.budget)
+    for stage = 1:3
+        if stage<startStage
+            continue
+        end
+        cases =td3Cases(model,cfg,cfg.trainSeeds(stage),1+49*(stage>1),stage);   % cached sampleCases
+        allCases.("stage"+stage) = arrayfun(@(c) struct("id",c.id,"q0",c.q0.',"targets",c.targets.'),cases);
+        rng(cfg.trainSeeds(stage),"twister")
+        counting = false;   % rlFunctionEnv calls reset and step once to validate: not training
+        env = rlFunctionEnv(rlNumericSpec([20 1]), ...
+            rlNumericSpec([7 1],LowerLimit=-cfg.maxIncrement,UpperLimit=cfg.maxIncrement),@step,@reset);
+        if isempty(agent)
+            rng(cfg.agentSeed,"twister")
+            agent = makeTD3(env,cfg);
+            keepFullState(agent)
+            td3ApplyOverrides(agent,spec.overrides);
+            td3Opts = td3OptionStruct(agent.AgentOptions);
+            writeRunJson()
+            rng(cfg.trainSeeds(stage),"twister")
+        end
+        writeJson(fullfile(runDir,"cases.json"),allCases)
+        if stage==startStage && ~isempty(restoredRng)
+            rng(restoredRng)    % mid-stage resume: the RNG as it was at the checkpoint boundary
+        else
+            stageEpisode = 0;
+        end
+        opts = rlTrainingOptions(MaxEpisodes=stageSteps(stage),MaxStepsPerEpisode=cfg.maxSteps, ...
+            StopTrainingCriteria="Custom",StopTrainingValue=@shouldStop, ...
+            Verbose=spec.monitor,Plots=ternary(spec.monitor,"training-progress","none"), ...
+            SimulationStorageType="none");
+        logger = rlDataLogger();
+        logger.LoggingOptions.LoggingDirectory = fullfile(tempdir,"td3-logger-"+runId);
+        logger.AgentLearnFinishedFcn = @learned;
+        setStatus("running",compose("Stage %d running",stage))
+        logEvent("stage-start",compose("stage %d, %d steps, seed %d",stage,stageSteps(stage),cfg.trainSeeds(stage)))
+        learnBase = [learnTotal criticTotal actorTotal];   % MATLAB restarts its counts in every train() call
+        counting = true; trainStart = tic;
+        train(agent,env,opts,Logger=logger);
+        counting = false; trainSeconds = trainSeconds+toc(trainStart);
+        flushLearning()
+        stagePlot()
+        if stageUsed(stage)<stageSteps(stage)
+            % Stopped early (stop file or the native monitor's Stop button): keep the agent.
+            if ~stopRequested
+                stopRequested = true; stopReason = "monitor or train() returned early";
+            end
+            logEvent("stopped",compose("stage %d at %d/%d steps: %s",stage,stageUsed(stage),stageSteps(stage),stopReason))
+            saveCheckpoint("stop")
+            setStatus("stopped",compose("Stopped in stage %d at global step %d",stage,globalSteps))
+            return
+        end
+        logEvent("stage-end",compose("stage %d complete, %d steps",stage,stageUsed(stage)))
+        saveCheckpoint("stage-end")
+    end
+
+    %% 5. Save the final policy with the same metadata fields as train_agent
+    metadata = struct("method","td3","mode",ternary(spec.mode=="smoke","smoke","development"), ...
+        "configuration",cfg,"stageSteps",stageSteps,"trainingSeconds",trainSeconds,"wallSeconds",toc(clockStart), ...
+        "matlab",version,"computer",computer,"sharedSource",sharedSourceFingerprint, ...
+        "processor",getenv("PROCESSOR_IDENTIFIER"),"td3RunId",runId,"td3Spec",spec,"td3Resume",resume, ...
+        "agentOptions",td3Opts);
+    metadata = writeRunMetadata(runDir,metadata);
+    save(fullfile(runDir,"policy.mat"),"agent","metadata")
+    logEvent("completed",compose("%d steps, %.1f s",globalSteps,toc(clockStart)))
+    setStatus("completed","All stages used their full budget; policy.mat saved")
+catch err
+    errorText = string(err.message);
+    logEvent("failed",errorText)
+    try
+        if ~isempty(agent) && globalSteps>0
+            saveCheckpoint("stop")
+        end
+    catch
+    end
+    setStatus("failed","Training error: "+errorText)
+    rethrow(err)
+end
+
+%% Nested callbacks and helpers
+    function [obs,state] = reset
+        if counting
+            if stageEpisode>0 && ~justResumed
+                flushLearning()
+                if globalSteps>=spec.checkpointEvery*(checkpointsDone+1)
+                    saveCheckpoint("periodic")
+                end
+            end
+            justResumed = false;   % the env's validation reset (counting false) must not clear it
+        end
+        [obs,state] = taskReset(model,cases(randi(numel(cases))),cfg);
+        caseId = string(state.caseId);
+        epStep = 0;
+    end
+
+    function [obs,reward,done,state] = step(action,state)
+        old = state;
+        [obs,reward,done,state] = taskStep(action,state,model,cfg);
+        if ~counting
+            return
+        end
+        epStep = epStep+1; stageUsed(stage) = stageUsed(stage)+1; globalSteps = globalSteps+1;
+        % Reward terms, checked against taskStep's own reward (diagnostic, never fed back).
+        before = norm(old.targets(:,old.active)-old.position);
+        terms = zeros(1,8);
+        if any(state.reason==["joint_limit","self_collision"])
+            terms(8) = -w.failure;
+        else
+            terms(1:7) = [w.progressPerMetre*(before-state.error), w.hold*state.holdEvent, ...
+                w.waypoint*state.waypointEvent, w.success*state.successEvent, ...
+                -w.actionChange*sum((state.previous-old.previous).^2), -w.stepCost, ...
+                -w.timeout*state.timeoutEvent];
+        end
+        assert(abs(sum(terms)-reward)<=1e-9,"td3:reward","Reward terms do not add up at step %d",globalSteps)
+        if mod(globalSteps,20)==0 && ~stopRequested && isfile(paths.stop)
+            stopRequested = true; stopReason = "STOP_REQUEST file";
+            setStatus("stopping","Stop requested; ending the current episode")
+            logEvent("stop-requested",stopReason)
+        end
+        truncated = ~done && (stageUsed(stage)>=stageSteps(stage) || stopRequested);
+        done = done || truncated;
+        rows(epStep,:) = [epStep, old.active, state.error, reward, double(done), state.dwell, ...
+            state.previous.', state.q.', state.position.', state.requested.', state.clipped.', ...
+            state.candidate.', state.holdEvent, state.waypointEvent, state.successEvent, ...
+            state.timeoutEvent, state.completed, stage, episodes+1, globalSteps, before, terms, double(truncated)];
+        reasons(epStep) = state.reason;
+        if done
+            finishEpisode(state,truncated)
+        end
+    end
+
+    function finishEpisode(state,truncated)
+        episodes = episodes+1; stageEpisode = stageEpisode+1;
+        n = epStep; r = rows(1:n,:);
+        outcome = state.reason;
+        if truncated
+            outcome = "truncated";
+            reasons(n) = "truncated";
+        end
+        inc = r(:,7:13);
+        values = {episodes,stage,stageEpisode,globalSteps,stageUsed(stage),n,caseId, ...
+            sum(r(:,4)),outcome,double(truncated),state.completed,state.dwell,state.error, ...
+            mean(r(:,3)),min(r(:,3)),mean(abs(inc)>=0.0099,"all"),mean(abs(inc),"all"), ...
+            sum(diff([zeros(1,7);inc],1,1).^2,"all")};
+        values = [values, num2cell(sum(r(:,54:61),1)), {n*cfg.dt, toc(clockStart)}];
+        appendLine(paths.episodes,csvLine(values))
+        recentRows(end+1,:) = [n sum(r(:,4)) outcome=="success" state.completed outcome=="timeout" ...
+            outcome=="joint_limit" outcome=="self_collision" truncated];
+        recentWall(end+1,:) = [n trainingSeconds()];
+        recentRows = recentRows(max(1,end-19):end,:);
+        recentWall = recentWall(max(1,end-20):end,:);
+        keep = mod(episodes,spec.traceEvery)==0 || spec.traceEvery==1 || truncated && stageUsed(stage)>=stageSteps(stage);
+        if keep
+            name = compose("ep-%06d.csv",episodes);
+            t = array2table(r,VariableNames=traceNames);
+            t = addvars(t,reasons(1:n),Before="Truncated",NewVariableNames="Reason");
+            writetable(t,fullfile(paths.traces,name))
+            appendLine(fullfile(paths.traces,"index.csv"), ...
+                csvLine({episodes,stage,caseId,"traces/"+name,outcome,n,globalSteps}))
+        end
+        if outcome~="truncated" || ~stopRequested
+            message = compose("Stage %d, episode %d: %s",stage,episodes,outcome);
+        end
+        setStatus(status,message)
+    end
+
+    function data = learned(d)
+        learnTotal = learnBase(1)+double(d.AgentLearnCount);
+        criticTotal = learnBase(2)+double(d.CriticGradientStepCount);
+        actorTotal = learnBase(3)+double(d.ActorGradientStepCount);
+        loss = double(d.CriticLoss);
+        if isscalar(loss), loss = [loss loss]; end
+        actorLoss = NaN; updated = 0;
+        if ~isempty(d.ActorLoss), actorLoss = double(d.ActorLoss); updated = 1; end
+        learnBuf(end+1,:) = [loss(1) loss(2) actorLoss mean(abs(double(d.TDError))) mean(double(d.TDTarget)) updated];
+        data = [];
+    end
+
+    function flushLearning
+        if episodes==0
+            return
+        end
+        b = learnBuf; learnBuf = zeros(0,6);
+        if isempty(b)
+            vals = {episodes,globalSteps,0,learnTotal,criticTotal,actorTotal,NaN,NaN,NaN,NaN,NaN};
+        else
+            a = b(b(:,6)==1,3);
+            vals = {episodes,globalSteps,size(b,1),learnTotal,criticTotal,actorTotal, ...
+                mean(b(:,1)),mean(b(:,2)),meanOrNaN(a),mean(b(:,4)),mean(b(:,5))};
+        end
+        appendLine(paths.learning,csvLine(vals))
+    end
+
+    function tf = shouldStop(varargin)
+        tf = stageUsed(stage)>=stageSteps(stage) || stopRequested;
+    end
+
+    function saveCheckpoint(kind)
+        info = td3SaveCheckpoint(agent,runDir,struct("kind",kind,"stage",stage, ...
+            "stageSteps",stageUsed(stage),"stageUsed",stageUsed,"globalSteps",globalSteps, ...
+            "episode",episodes,"stageEpisode",stageEpisode,"learnCallsTotal",learnTotal,"criticGradientStepsTotal",criticTotal, ...
+            "actorGradientStepsTotal",actorTotal,"rngState",rng,"runId",runId, ...
+            "spec",spec,"stageBudget",stageSteps));
+        checkpointsDone = max(checkpointsDone,floor(globalSteps/spec.checkpointEvery));
+        lastCheckpoint = struct("id",info.id,"globalSteps",globalSteps,"savedAt",info.savedAt);
+        logEvent("checkpoint",info.id+" ("+kind+")")
+        setStatus(status,message)
+    end
+
+    function stagePlot
+        t = readtable(paths.episodes,TextType="string");
+        t = t(t.Stage==stage,:);
+        fig = figure(Visible="off",Color="white",Theme="light");
+        plot(t.StageStep,t.Return,".-")
+        hold on
+        if height(t)>=5
+            plot(t.StageStep,movmean(t.Return,[9 0]),LineWidth=1.5)
+            legend(["Episode return","Mean of last 10"],Location="best")
+        end
+        xlabel("Environment steps in stage"); ylabel("Episode return")
+        title(compose("TD3 %s stage %d (%s)",spec.mode,stage,spec.name))
+        exportgraphics(fig,fullfile(paths.plots,compose("stage-%d.png",stage)))
+        close(fig)
+    end
+
+    function setStatus(newStatus,text)
+        status = newStatus; message = text;
+        recent = struct("window",size(recentRows,1),"meanReturn",meanOrNaN(recentRows(:,2)), ...
+            "successRate",meanOrNaN(recentRows(:,3)),"meanWaypoints",meanOrNaN(recentRows(:,4)), ...
+            "timeouts",sum(recentRows(:,5)),"jointLimits",sum(recentRows(:,6)), ...
+            "collisions",sum(recentRows(:,7)),"truncated",sum(recentRows(:,8)));
+        rate = NaN;
+        if size(recentWall,1)>=2
+            rate = sum(recentWall(2:end,1))/max(eps,recentWall(end,2)-recentWall(1,2));
+        end
+        s = struct("schema","td3-state/1","runId",runId,"mode",spec.mode,"name",spec.name, ...
+            "status",status,"stage",stage,"stageBudget",stageSteps,"stageStepsDone",stageUsed, ...
+            "globalSteps",globalSteps,"budget",spec.budget,"episodes",episodes, ...
+            "learnCalls",learnTotal,"criticGradientSteps",criticTotal,"actorGradientSteps",actorTotal, ...
+            "wallSeconds",toc(clockStart),"trainingSeconds",trainingSeconds(),"stepsPerSecond",rate,"recent",recent, ...
+            "lastCheckpoint",lastCheckpoint,"stopRequested",stopRequested,"message",message, ...
+            "error",errorText,"pid",pid,"startedAt",startedText,"updatedAt",nowText());
+        writeJson(paths.state,s)
+    end
+
+    function writeRunJson
+        o = struct("schema","td3-run/1","runId",runId,"mode",spec.mode,"name",spec.name, ...
+            "createdAt",nowText(),"spec",spec,"stageSteps",stageSteps,"budget",spec.budget, ...
+            "seeds",struct("agent",cfg.agentSeed,"train",cfg.trainSeeds),"configuration",cfg, ...
+            "agentOptions",td3Opts,"overrides",spec.overrides, ...
+            "resume",resume,"monitor",spec.monitor, ...
+            "matlab",version,"computer",computer,"processor",getenv("PROCESSOR_IDENTIFIER"), ...
+            "cores",feature("numcores"),"sharedSource",sharedSourceFingerprint);
+        writeJson(fullfile(runDir,"run.json"),o)
+    end
+
+    function t = trainingSeconds
+        % Time inside train() only: case sampling between stages is not training.
+        t = trainSeconds+counting*toc(trainStart);
+    end
+
+    function logEvent(kind,detail)
+        appendLine(paths.events,csvLine({nowText(),globalSteps,kind,detail}))
+    end
+end
+
+function spec = revalidate(spec)
+spec = td3RunSpec(spec.mode,name=spec.name,budget=spec.budget,checkpointEvery=spec.checkpointEvery, ...
+    traceEvery=spec.traceEvery,monitor=spec.monitor,overrides=spec.overrides, ...
+    approvalNote=spec.approvalNote,resumeFrom=spec.resumeFrom);
+end
+
+function out = ternary(c,a,b)
+if c, out = a; else, out = b; end
+end
+
+function m = meanOrNaN(x)
+if isempty(x), m = NaN; else, m = mean(x); end
+end
+
+function t = nowText
+t = string(datetime("now",Format="yyyy-MM-dd'T'HH:mm:ss"));
+end
+
+function line = csvLine(values)
+parts = strings(1,numel(values));
+for k = 1:numel(values)
+    v = values{k};
+    if isstring(v) || ischar(v)
+        v = string(v);
+        if contains(v,[",","""",newline]), v = """"+replace(v,"""","""""")+""""; end
+        parts(k) = v;
+    elseif isnan(v)
+        parts(k) = "NaN";
+    else
+        parts(k) = string(sprintf("%.10g",v));
+    end
+end
+line = strjoin(parts,",")+newline;
+end
+
+function appendLine(path,line)
+fid = fopen(path,"a","n","UTF-8");
+assert(fid>=0,"td3:io","Cannot append to %s",path)
+fwrite(fid,char(line),"char");
+fclose(fid);
+end
+
+function writeText(path,text)
+fid = fopen(path,"w","n","UTF-8");
+assert(fid>=0,"td3:io","Cannot write %s",path)
+fwrite(fid,char(text),"char");
+fclose(fid);
+end
+
+function writeJson(path,value)
+% Write then move, so a reader never sees half a file.
+tmp = path+".tmp";
+writeText(tmp,string(jsonencode(value,PrettyPrint=true))+newline)
+movefile(tmp,path,"f");
+end
+
+function deleteIfOwned(path,pid)
+if isfile(path) && str2double(strtrim(fileread(path)))==pid
+    delete(path)
+end
+end
+
+function keepFullState(agent)
+% MATLAB's default InfoToSave drops the buffer, optimiser and targets; checkpoints need them.
+% Serialization only: it does not change learning.
+o = agent.AgentOptions;
+for name = ["ExperienceBuffer","Optimizer","PolicyState","Target"]
+    o.InfoToSave.(name) = true;
+end
+agent.AgentOptions = o;
+end

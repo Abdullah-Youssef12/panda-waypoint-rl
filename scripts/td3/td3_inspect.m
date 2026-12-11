@@ -16,7 +16,7 @@ info = struct();
 info.matlab = version;
 info.agentClass = class(agent);
 info.isHandle = isa(agent,"handle");
-info.options = optionStruct(o);
+info.options = td3OptionStruct(o);
 actor = getActor(agent);
 critics = getCritic(agent);
 info.actor = describeApprox(actor);
@@ -37,47 +37,23 @@ end
 outs = outs(:,1:k);
 info.greedyUntrained = struct("steps",k,"maxAbsRad",max(abs(outs),[],"all"), ...
     "meanAbsRad",mean(abs(outs),"all"),"fractionAtBound",mean(abs(outs)>=0.0099,"all"));
-% Exploration (noisy) actions from the agent itself.
+% Exploration (noisy) actions: getAction(agent) is greedy in R2026a, so use the exploration policy.
 rng(1,"twister")
+explorer = getExplorationPolicy(agent);
 [obs,state] = taskReset(model,cases(1),cfg);
 noisy = zeros(7,50);
 for k = 1:50
-    a = getAction(agent,{obs});
+    a = getAction(explorer,{obs});
     noisy(:,k) = a{1};
     [obs,~,done,state] = taskStep(noisy(:,k),state,model,cfg);
     if done, break, end
 end
 noisy = noisy(:,1:k);
 info.exploratoryUntrained = struct("steps",k,"maxAbsRad",max(abs(noisy),[],"all"), ...
-    "meanAbsRad",mean(abs(noisy),"all"),"fractionAtBound",mean(abs(noisy)>=0.0099,"all"), ...
-    "minusGreedyStdRad",std(noisy(:)-repelem(mean(outs(:)),numel(noisy))));
+    "meanAbsRad",mean(abs(noisy),"all"),"fractionAtBound",mean(abs(noisy)>=0.0099,"all"));
 if outFile~=""
     fid = fopen(outFile,"w","n","UTF-8"); c = onCleanup(@()fclose(fid));
     fprintf(fid,"%s\n",jsonencode(info,PrettyPrint=true));
 end
 end
 
-function s = optionStruct(o)
-s = struct();
-for p = string(properties(o)).'
-    v = o.(p);
-    if isobject(v)
-        s.(p) = optionStruct(v);
-        s.(p).class = class(v);
-    else
-        s.(p) = v;
-    end
-end
-end
-
-function d = describeApprox(a)
-net = getModel(a);
-layers = strings(0,1);
-try
-    L = net.Layers;
-    layers = string(arrayfun(@(x) string(class(x))+":"+string(x.Name),L));
-catch
-end
-d = struct("class",class(a),"learnables",sum(cellfun(@numel,getLearnableParameters(a))), ...
-    "layers",strjoin(layers,"; "));
-end

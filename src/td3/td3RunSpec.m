@@ -1,0 +1,48 @@
+function spec = td3RunSpec(mode,options)
+% Build and validate one TD3 development run specification (see docs/td3/CONTRACT.md).
+% Overrides are TD3-only agent options; shared task, reward and seeds stay in projectConfig.
+arguments
+    mode (1,1) string {mustBeMember(mode,["smoke","dev"])}
+    options.name (1,1) string = "baseline-defaults"
+    options.budget (1,1) double = NaN
+    options.checkpointEvery (1,1) double = NaN
+    options.traceEvery (1,1) double = NaN
+    options.monitor (1,1) logical = false
+    options.overrides (1,1) struct = struct()
+    options.approvalNote (1,1) string = ""
+    options.resumeFrom (1,1) string = ""
+end
+smoke = mode=="smoke";
+spec = struct("schema","td3-spec/1","mode",mode,"name",options.name, ...
+    "budget",pick(options.budget,600,300000),"checkpointEvery",pick(options.checkpointEvery,200,10000), ...
+    "traceEvery",pick(options.traceEvery,1,20),"monitor",options.monitor, ...
+    "overrides",options.overrides,"approvalNote",options.approvalNote,"resumeFrom",options.resumeFrom);
+
+%% Validate with readable messages
+assert(~isempty(regexp(spec.name,"^[a-z0-9][a-z0-9-]{0,47}$","once")), ...
+    "td3:spec","Name must be 1-48 lowercase letters, digits or '-' (got '%s')",spec.name)
+if smoke
+    assert(spec.budget==600,"td3:spec","Smoke mode always uses 600 steps")
+end
+validateattributes(spec.budget,{'double'},{'scalar','integer','>=',600,'<=',1e7},"td3RunSpec","budget")
+validateattributes(spec.checkpointEvery,{'double'},{'scalar','integer','>=',100},"td3RunSpec","checkpointEvery")
+validateattributes(spec.traceEvery,{'double'},{'scalar','integer','>=',1},"td3RunSpec","traceEvery")
+allowed = fieldnames(td3ApplyOverrides());
+given = fieldnames(spec.overrides);
+bad = setdiff(given,allowed);
+assert(isempty(bad),"td3:spec","Unknown TD3 override(s): %s. Allowed: %s", ...
+    strjoin(bad,", "),strjoin(allowed,", "))
+if ~isempty(given)
+    assert(spec.name~="baseline-defaults","td3:spec", ...
+        "A run with overrides is a named variant: choose a name other than baseline-defaults")
+    assert(strlength(strtrim(spec.approvalNote))>0,"td3:spec", ...
+        "Overrides need approvalNote saying who approved the change")
+end
+
+    function value = pick(given,smokeValue,devValue)
+        value = given;
+        if isnan(value)
+            value = smokeValue*smoke + devValue*~smoke;
+        end
+    end
+end

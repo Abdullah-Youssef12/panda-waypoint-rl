@@ -1,0 +1,64 @@
+function checks = td3_preflight(spec)
+% Check that a TD3 run can start: software, paths, disk, seeds, budget and overrides.
+arguments
+    spec (1,1) struct
+end
+rows = cell(0,3);
+cfg = projectConfig;
+root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+
+%% Software
+v = ver;
+products = string({v.Name});
+add("MATLAB",~isMATLABReleaseOlderThan("R2026a"),"Release "+string(version("-release")),false)
+for p = ["Reinforcement Learning Toolbox","Deep Learning Toolbox","Robotics System Toolbox"]
+    add(p,any(products==p),ternary(any(products==p),"installed","missing"),false)
+end
+lic = license("test","Reinforcement_Learn_Toolbox");
+add("RL licence",lic,ternary(lic,"available","not available"),false)
+
+%% Spec, seeds and overrides
+try
+    spec = td3RunSpec(spec.mode,name=spec.name,budget=spec.budget,checkpointEvery=spec.checkpointEvery, ...
+        traceEvery=spec.traceEvery,monitor=spec.monitor,overrides=spec.overrides, ...
+        approvalNote=spec.approvalNote,resumeFrom=spec.resumeFrom);
+    add("Spec",true,spec.mode+" "+spec.name+", "+spec.budget+" steps",false)
+catch err
+    add("Spec",false,err.message,false)
+end
+seeds = [cfg.trainSeeds cfg.agentSeed];
+add("Seeds",~any(seeds==cfg.evaluationSeed) && cfg.evaluationSeed==301, ...
+    "train "+join(string(cfg.trainSeeds),"/")+", agent "+cfg.agentSeed+"; 301 is not used",false)
+n = numel(fieldnames(spec.overrides));
+add("Overrides",true,ternary(n==0,"none: R2026a defaults",n+" TD3 option(s), note: "+spec.approvalNote),false)
+add("Resume",spec.resumeFrom=="","fresh run"+ternary(spec.resumeFrom=="",""," (resume arrives in Gate 2)"),false)
+add("Monitor",true,ternary(spec.monitor,"Training Monitor on","telemetry files only"),false)
+
+%% Paths and disk
+need = ["src/td3/td3RunSpec.m","scripts/td3/td3_train.m","src/agents/makeTD3.m","src/env/taskStep.m"];
+missing = need(~arrayfun(@(f) isfile(fullfile(root,f)),need));
+add("Files",isempty(missing),ternary(isempty(missing),"all present","missing "+join(missing,", ")),false)
+out = fullfile(root,"output");
+add("Output folder",isfolder(out),out,false)
+freeGB = diskFreeGB(out);
+add("Free disk",freeGB>=2,sprintf("%.1f GB free",freeGB),true)
+checks = cell2table(rows,VariableNames=["Check","Status","Detail"]);
+checks.Status = string(checks.Status);
+
+    function add(name,ok,detail,warnOnly)
+        rows(end+1,:) = {string(name),ternary(ok,"pass",ternary(warnOnly,"warn","fail")),string(detail)};
+    end
+end
+
+function gb = diskFreeGB(folder)
+gb = NaN;
+try
+    f = java.io.File(char(folder));
+    gb = double(f.getUsableSpace())/2^30;
+catch
+end
+end
+
+function out = ternary(c,a,b)
+if c, out = a; else, out = b; end
+end

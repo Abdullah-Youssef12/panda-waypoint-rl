@@ -48,6 +48,10 @@ for stage = 1:3
     stats = train(agent,env,opts);
     totalTime = totalTime + toc(timer);
     actual = sum(stats.EpisodeSteps);
+    if actual~=stageSteps(stage)
+        % Keep the partly trained agent before stopping, so a short stage does not lose it.
+        save(fullfile(runDir,"stopped-agent.mat"),"agent","stage","actual")
+    end
     assert(actual==stageSteps(stage),"Stage %d used %d steps, expected %d", ...
         stage,actual,stageSteps(stage))
     learning = table(stats.EpisodeIndex(:),stats.EpisodeReward(:),stats.EpisodeSteps(:), ...

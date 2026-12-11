@@ -30,6 +30,7 @@ Saturation: an applied increment with `abs(x) >= 0.0099` rad (tolerance 1e-4 rad
 ```
 output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmmss-SSS
   run.json                 immutable run identity, spec and actual agent options   [G1]
+  spec.mat                 the validated spec as a MATLAB struct; read with td3_run_spec [G1]
   state.json               live status, rewritten atomically                       [G1]
   events.csv               timestamped events                                      [G1]
   episodes.csv             one row per training episode                            [G1]
@@ -49,6 +50,8 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   worker.log               console of a background run (td3_launch only)           [G2]
 ```
 
+`output/td3-cache/` is not a run: it holds cached training cases (`cases-<hash>.mat`, keyed by the shared-source hash, seed, count, stage and configuration) and is skipped by `td3_list_runs`. Folders that `train_agent("td3",...)` writes also start with `td3-smoke-`; they have no `state.json`, and `td3_list_runs` labels them `train_agent`.
+
 `<mode>` is `smoke` (600 steps, fixed) or `dev` (development curriculum). Assessed training is **not** offered by this backend: it stays with `train_agent("td3","assessed",cfg)` and its `cfg.approved` gate.
 
 ## 3. `run.json` (written once at start) [G1]
@@ -67,7 +70,7 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   "configuration": { "...": "projectConfig as used (shared, read-only)" },
   "agentOptions": { "...": "actual rlTD3AgentOptions after overrides, from the built agent" },
   "overrides": { },
-  "resume": { "kind": "fresh | resume | warm-start", "from": "", "missing": [] },
+  "resume": { "kind": "fresh | resume | warm-start", "from": "<checkpoint folder>", "fromRun": "<run id>", "fromGlobalSteps": 0, "missing": ["what was not restored, in words"] },
   "monitor": false,
   "matlab": "26.1.0.3346908 (R2026a) Update 5",
   "computer": "PCWIN64", "processor": "...", "cores": 20
@@ -91,7 +94,7 @@ Written to `state.json.tmp`, then moved over `state.json`, so a reader never see
   "globalSteps": 72345, "budget": 300000,
   "episodes": 190,
   "learnCalls": 18000, "criticGradientSteps": 36000, "actorGradientSteps": 18000,
-  "wallSeconds": 1234.5,
+  "wallSeconds": 1234.5, "trainingSeconds": 1010.2,
   "stepsPerSecond": 58.2,
   "recent": { "window": 20, "meanReturn": -3.1, "successRate": 0.0, "meanWaypoints": 0.4,
               "timeouts": 18, "jointLimits": 1, "collisions": 1, "truncated": 0 },
@@ -103,7 +106,8 @@ Written to `state.json.tmp`, then moved over `state.json`, so a reader never see
 }
 ```
 
-- `stepsPerSecond` covers the last 20 episodes (env steps ÷ wall s), so it includes learning time.
+- `trainingSeconds` is time spent inside `train()` only. `wallSeconds` also counts building each stage's cases, which takes 2–5 min per stage (`sampleCases` validates every case).
+- `stepsPerSecond` covers the last 20 episodes: env steps ÷ training seconds, so it includes learning time but not case building.
 - `lastCheckpoint` is `null` until the first checkpoint exists.
 - **Interrupted:** the backend can't write this state when MATLAB dies. `td3_run_state` reports `status = "interrupted"` when the file says `running` or `stopping`, `updatedAt` is older than 120 s, and process `pid` no longer exists. The app should show that and offer **Resume from checkpoint**, never "completed".
 - `stopped` means the run ended early on request with a valid stop checkpoint. `completed` means every stage used its full budget and `policy.mat` exists. `failed` means an error. `error` holds the message, and the newest valid checkpoint is still listed in the manifest.
@@ -141,13 +145,15 @@ One row per episode, aligned with `episodes.csv` by `Episode`. All values come f
 |---|---|
 | Episode, GlobalStep | as above |
 | LearnCalls | learn calls that finished since the previous row |
-| LearnCallsTotal | cumulative `AgentLearnCount` |
-| CriticGradientStepsTotal, ActorGradientStepsTotal | cumulative, as reported |
+| LearnCallsTotal | cumulative learn calls over the whole run. MATLAB restarts `AgentLearnCount` at every `train()` call (one per stage); the backend adds the earlier stages, and a resumed run starts from the checkpoint total |
+| CriticGradientStepsTotal, ActorGradientStepsTotal | cumulative over the whole run, summed the same way |
 | CriticLoss1, CriticLoss2 | mean over this row's learn calls; mean-squared TD error, return² |
 | ActorLoss | mean over this row's learn calls that updated the actor; NaN if none. Equal to −mean Q(s, π(s)), return units |
 | MeanAbsTDError, MeanTDTarget | mean over this row's minibatch samples; return units |
 
 `NaN` means that no learn call happened in this window (warm-up, or MATLAB learned at another boundary). It's never filled with zero.
+
+**When MATLAB learns (measured, R2026a TD3 defaults).** With `LearningFrequency = -1` the agent learns only when an episode ends: `floor(buffer length / MiniBatchSize)` learn calls, at most `MaxMiniBatchPerEpoch` (100). The actor is updated on every second learn call. **No learn call follows the last episode of a stage**, because that episode is cut by the stage budget and `train()` returns first. So the 600-step smoke run (one cut episode per stage) never changes the weights, in this backend and in `train_agent("td3","smoke")` alike; `LearnCalls` is 0 on such rows.
 
 ## 7. Per-step traces [G1 training, G3 evaluation]
 
@@ -218,10 +224,11 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | `checks = td3_preflight(spec)` | Table `Check, Status (pass/warn/fail), Detail`: MATLAB and toolboxes, licences, paths, free disk, seeds (no 301), budget, overrides, resume compatibility | yes, ~10 s | G1 |
 | `info = td3_inspect(outFile)` | Builds the agent as `makeTD3` does and returns the actual options, network layers and the untrained greedy-action scale. Writes JSON if `outFile` is given | yes, ~15 s | G0 |
 | `runDir = td3_train(spec)` | Runs training in this MATLAB session. The app shouldn't call this from its UI thread | yes, minutes to hours | G1 |
+| `spec = td3_run_spec(runDir)` | The validated spec a run started with (`spec.mat`), to copy, edit or resume from (set `resumeFrom`) | instant | G2 |
 | `runDir = td3_launch(spec)` | Creates the run folder and `state.json` (`starting`), then starts a separate background MATLAB process running `td3_train`. Returns at once | no | G2 |
 | `td3_request_stop(runDir)` | Creates `STOP_REQUEST` | instant | G2 |
-| `s = td3_run_state(runDir)` | Reads `state.json` and adds `interrupted` detection, `checkpointAgeSeconds` and `stale` | instant | G1 |
-| `runs = td3_list_runs()` | Table of `output/td3-*` runs: `RunId, Mode, Name, Status, GlobalSteps, Budget, LastCheckpoint, StartedAt` | instant | G1 |
+| `s = td3_run_state(runDir)` | Reads `state.json` and adds `interrupted`, `stale`, `ageSeconds`, `checkpointAgeSeconds`, `stopFile` and `hasPolicy`. With no `state.json` it returns `status = "missing"`; with a damaged one, `status = "unreadable"` and the reason in `message` | instant | G1 |
+| `runs = td3_list_runs()` | Table of `output/td3-*` runs: `RunId, Mode, Name, Status, GlobalSteps, Budget, LastCheckpoint, StartedAt, Folder`, newest first. Status comes from `td3_run_state`, so it can be `interrupted` | instant | G1 |
 | `ck = td3_checkpoints(runDir)` | Table of the valid manifest entries | instant | G2 |
 | `evalDir = td3_evaluate(runDir, checkpointId)` | Frozen greedy rollouts on the 10 development cases (seed 201, stage-3 sampling). No exploration, no learning, no RNG or buffer changes in any run. `checkpointId = "final"` uses `policy.mat`. Writes `evaluations/<id>-greedy/` and appends to `evaluations/index.csv` | yes, ~1–2 min | G3 |
 | `fig = td3_replay(source, caseOrEpisode)` | MATLAB figure replay of an evaluation case (`source` = an evaluation folder) or a training trace (`source` = run folder, episode number). Same robot drawing and frame logic as `animate_episode`. No media files are written | returns the figure | G3 |
@@ -236,9 +243,9 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | checkpointEvery | 200 smoke / 10000 dev | env steps between periodic checkpoints |
 | traceEvery | 1 smoke / 20 dev | keep a per-step trace every N-th episode |
 | monitor | false | true opens MATLAB's Training Monitor (`Plots="training-progress"`, `Verbose=true`); telemetry files are written either way |
-| overrides | struct() | TD3-only agent options (allowed keys listed in `td3RunSpec`); empty = R2026a defaults |
+| overrides | struct() | TD3-only agent options (allowed keys: `fieldnames(td3ApplyOverrides())`); empty = R2026a defaults |
 | approvalNote | "" | required when overrides is not empty |
-| resumeFrom | "" | checkpoint folder to continue from (G2); the run is labelled `resume` or `warm-start` honestly |
+| resumeFrom | "" | checkpoint folder, or a run folder (its latest checkpoint), to continue from (G2). Same mode, budget and overrides: `resume` (counters, curriculum position and RNG state restored; a new run folder). Anything else: `warm-start` (only the weights, buffer and optimiser carry over). `run.json` `resume.missing` lists what was not restored |
 
 ### App rules this contract relies on
 
