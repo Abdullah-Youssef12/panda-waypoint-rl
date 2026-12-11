@@ -6,16 +6,25 @@ arguments
     spec (1,1) struct
     options.RunFolder (1,1) string = ""
 end
-spec = revalidate(spec);
+spec = td3Revalidate(spec);
 cfg = projectConfig;
+sharedReward = cfg.reward;
+for key = string(fieldnames(spec.rewardOverrides)).'
+    cfg.reward.(key) = spec.rewardOverrides.(key);   % TD3-only reward variant, recorded in run.json
+end
 
 %% 1. Own one run folder
 if options.RunFolder==""
     runDir = string(makeRunFolder("td3-"+spec.mode));
 else
+    % Only a folder made by td3_launch for this spec and not yet used: old evidence is never overwritten.
     runDir = options.RunFolder;
-    assert(isfolder(runDir),"td3:run","Run folder does not exist: %s",runDir)
-    assert(~isfile(fullfile(runDir,"STOP_REQUEST")),"td3:run","Run folder already holds STOP_REQUEST: %s",runDir)
+    assert(isfile(fullfile(runDir,"spec.mat")),"td3:run","Not a launch-created run folder: %s",runDir)
+    assert(isequal(td3Revalidate(load(fullfile(runDir,"spec.mat")).spec),spec),"td3:run", ...
+        "The spec saved in %s differs from this spec",runDir)
+    used = ["run.json","episodes.csv","events.csv","policy.mat","STOP_REQUEST","checkpoints"];
+    used = used(arrayfun(@(f) isfile(fullfile(runDir,f)) || isfolder(fullfile(runDir,f)),used));
+    assert(isempty(used),"td3:run","Run folder %s already holds run data (%s); start a new run",runDir,join(used,", "))
 end
 [~,runId] = fileparts(runDir);
 if ~isfile(fullfile(runDir,"spec.mat")), save(fullfile(runDir,"spec.mat"),"spec"), end
@@ -32,6 +41,8 @@ end
 writeText(paths.lock,string(pid))
 releaseLock = onCleanup(@()deleteIfOwned(paths.lock,pid));
 cellfun(@(p) mkdir(p),{paths.traces,paths.plots,paths.checkpoints});
+source = td3SourceSnapshot(runDir);   % TD3 code + config digest, file copies and uncommitted diff
+caseDigest = struct;
 
 %% 2. Budget exactly as train_agent
 limits = floor(spec.budget*cumsum(cfg.stageShares));
@@ -82,7 +93,8 @@ startStage = 1; restoredRng = []; justResumed = false;
 if spec.resumeFrom~=""
     [agent,ck,folder] = td3LoadCheckpoint(spec.resumeFrom);
     resume.from = folder; resume.fromRun = string(ck.runId); resume.fromGlobalSteps = ck.globalSteps;
-    if all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides"]))
+    if ~isfield(ck.spec,"rewardOverrides"), ck.spec.rewardOverrides = struct(); end
+    if all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides","rewardOverrides"]))
         resume.kind = "resume";
         stageUsed = ck.stageUsed; globalSteps = ck.globalSteps; episodes = ck.episode;
         learnTotal = ck.learnCallsTotal; criticTotal = ck.criticGradientStepsTotal;
@@ -103,7 +115,7 @@ if spec.resumeFrom~=""
         resume.kind = "warm-start";
         td3ApplyOverrides(agent,spec.overrides);
         resume.missing = ["counters, curriculum and stage budgets restart at stage 1", ...
-            "settings differ from "+ck.runId+" in mode, budget or overrides"];
+            "settings differ from "+ck.runId+" in mode, budget, overrides or reward"];
     end
     keepFullState(agent)
     td3Opts = td3OptionStruct(agent.AgentOptions);
@@ -134,6 +146,8 @@ try
             rng(cfg.trainSeeds(stage),"twister")
         end
         writeJson(fullfile(runDir,"cases.json"),allCases)
+        caseDigest.("stage"+stage) = td3Hash(jsonencode(allCases.("stage"+stage)));
+        writeRunJson()   % case identity per stage
         if stage==startStage && ~isempty(restoredRng)
             rng(restoredRng)    % mid-stage resume: the RNG as it was at the checkpoint boundary
         else
@@ -359,12 +373,14 @@ end
 
     function writeRunJson
         o = struct("schema","td3-run/1","runId",runId,"mode",spec.mode,"name",spec.name, ...
-            "createdAt",nowText(),"spec",spec,"stageSteps",stageSteps,"budget",spec.budget, ...
+            "createdAt",startedText,"spec",spec,"stageSteps",stageSteps,"budget",spec.budget, ...
             "seeds",struct("agent",cfg.agentSeed,"train",cfg.trainSeeds),"configuration",cfg, ...
-            "agentOptions",td3Opts,"overrides",spec.overrides, ...
+            "agentOptions",td3Opts,"overrides",spec.overrides,"rewardOverrides",spec.rewardOverrides, ...
+            "sharedReward",sharedReward,"rewardDiffersFromShared",~isequal(cfg.reward,sharedReward), ...
             "resume",resume,"monitor",spec.monitor, ...
             "matlab",version,"computer",computer,"processor",getenv("PROCESSOR_IDENTIFIER"), ...
-            "cores",feature("numcores"),"sharedSource",sharedSourceFingerprint);
+            "cores",feature("numcores"),"sharedSource",sharedSourceFingerprint, ...
+            "source",source,"caseDigest",caseDigest);
         writeJson(fullfile(runDir,"run.json"),o)
     end
 
@@ -376,12 +392,6 @@ end
     function logEvent(kind,detail)
         appendLine(paths.events,csvLine({nowText(),globalSteps,kind,detail}))
     end
-end
-
-function spec = revalidate(spec)
-spec = td3RunSpec(spec.mode,name=spec.name,budget=spec.budget,checkpointEvery=spec.checkpointEvery, ...
-    traceEvery=spec.traceEvery,monitor=spec.monitor,overrides=spec.overrides, ...
-    approvalNote=spec.approvalNote,resumeFrom=spec.resumeFrom);
 end
 
 function out = ternary(c,a,b)

@@ -18,10 +18,9 @@ lic = license("test","Reinforcement_Learn_Toolbox");
 add("RL licence",lic,ternary(lic,"available","not available"),false)
 
 %% Spec, seeds and overrides
+if ~isfield(spec,"rewardOverrides"), spec.rewardOverrides = struct(); end
 try
-    spec = td3RunSpec(spec.mode,name=spec.name,budget=spec.budget,checkpointEvery=spec.checkpointEvery, ...
-        traceEvery=spec.traceEvery,monitor=spec.monitor,overrides=spec.overrides, ...
-        approvalNote=spec.approvalNote,resumeFrom=spec.resumeFrom);
+    spec = td3Revalidate(spec);   % every field, reward overrides included
     add("Spec",true,spec.mode+" "+spec.name+", "+spec.budget+" steps",false)
 catch err
     add("Spec",false,err.message,false)
@@ -31,6 +30,11 @@ add("Seeds",~any(seeds==cfg.evaluationSeed) && cfg.evaluationSeed==301, ...
     "train "+join(string(cfg.trainSeeds),"/")+", agent "+cfg.agentSeed+"; 301 is not used",false)
 n = numel(fieldnames(spec.overrides));
 add("Overrides",true,ternary(n==0,"none: R2026a defaults",n+" TD3 option(s), note: "+spec.approvalNote),false)
+rewardText = "shared cfg.reward";
+for key = string(fieldnames(spec.rewardOverrides)).'
+    rewardText = rewardText+", "+key+"="+spec.rewardOverrides.(key);
+end
+add("Reward",true,replace(rewardText,"shared cfg.reward, ","TD3-only variant: "),false)
 add("Resume",spec.resumeFrom=="","fresh run"+ternary(spec.resumeFrom=="",""," (resume arrives in Gate 2)"),false)
 add("Monitor",true,ternary(spec.monitor,"Training Monitor on","telemetry files only"),false)
 

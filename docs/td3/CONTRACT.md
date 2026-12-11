@@ -67,9 +67,12 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   "stageSteps": [60000, 90000, 150000],
   "budget": 300000,
   "seeds": { "agent": 401, "train": [31, 32, 33] },
-  "configuration": { "...": "projectConfig as used (shared, read-only)" },
+  "configuration": { "...": "projectConfig as used (shared, read-only), with rewardOverrides applied to reward" },
   "agentOptions": { "...": "actual rlTD3AgentOptions after overrides, from the built agent" },
   "overrides": { },
+  "rewardOverrides": { },
+  "sharedReward": { "...": "projectConfig().reward, for comparison" },
+  "rewardDiffersFromShared": false,
   "resume": { "kind": "fresh | resume | warm-start", "from": "<checkpoint folder>", "fromRun": "<run id>", "fromGlobalSteps": 0, "missing": ["what was not restored, in words"] },
   "monitor": false,
   "matlab": "26.1.0.3346908 (R2026a) Update 5",
@@ -77,7 +80,7 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
 }
 ```
 
-`overrides` is empty for MATLAB defaults. Any override makes the run a named variant: `name` must not be `baseline-defaults`, and `spec.approvalNote` must say who approved it.
+`overrides` is empty for MATLAB defaults. Any override makes the run a named variant: `name` must not be `baseline-defaults`, and `spec.approvalNote` must say who approved it. `rewardOverrides` (TD3-only reward weights, e.g. `progressPerMetre`, `waypoint`) follow the same rule. They change `configuration.reward` for this run only; `sharedReward` keeps the projectConfig values, and `rewardDiffersFromShared` is true, so the GUI must flag that the run's returns are not on SAC's reward scale.
 
 ## 4. `state.json` (polled by the app) [G1]
 
@@ -244,8 +247,9 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | traceEvery | 1 smoke / 20 dev | keep a per-step trace every N-th episode |
 | monitor | false | true opens MATLAB's Training Monitor (`Plots="training-progress"`, `Verbose=true`); telemetry files are written either way |
 | overrides | struct() | TD3-only agent options (allowed keys: `fieldnames(td3ApplyOverrides())`); empty = R2026a defaults |
-| approvalNote | "" | required when overrides is not empty |
-| resumeFrom | "" | checkpoint folder, or a run folder (its latest checkpoint), to continue from (G2). Same mode, budget and overrides: `resume` (counters, curriculum position and RNG state restored; a new run folder). Anything else: `warm-start` (only the weights, buffer and optimiser carry over). `run.json` `resume.missing` lists what was not restored |
+| rewardOverrides | struct() | TD3-only reward weights (allowed keys: `fieldnames(projectConfig().reward)`, finite and >= 0); applied to this run's copy of cfg only, never to projectConfig, the env code or SAC |
+| approvalNote | "" | required when overrides or rewardOverrides is not empty |
+| resumeFrom | "" | checkpoint folder, or a run folder (its latest checkpoint), to continue from (G2). Same mode, budget, overrides and rewardOverrides: `resume` (counters, curriculum position and RNG state restored; a new run folder). Anything else: `warm-start` (only the weights, buffer and optimiser carry over). `run.json` `resume.missing` lists what was not restored |
 
 ### App rules this contract relies on
 
