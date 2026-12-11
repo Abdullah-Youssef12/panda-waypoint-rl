@@ -1,0 +1,137 @@
+C:\Program Files\MATLAB\R2026a
+26.1.0.3346908 (R2026a) Update 5
+VER|Computer Vision Toolbox|26.1|(R2026a)
+VER|Control System Toolbox|26.1|(R2026a)
+VER|Deep Learning HDL Toolbox|26.1|(R2026a)
+VER|Deep Learning Toolbox|26.1|(R2026a)
+VER|Embedded Coder|26.1|(R2026a)
+VER|Image Processing Toolbox|26.1|(R2026a)
+VER|Instrument Control Toolbox|26.1|(R2026a)
+VER|Lidar Toolbox|26.1|(R2026a)
+VER|MATLAB|26.1|(R2026a)
+VER|MATLAB Coder|26.1|(R2026a)
+VER|Mapping Toolbox|26.1|(R2026a)
+VER|Model Predictive Control Toolbox|26.1|(R2026a)
+VER|Motor Control Blockset|26.1|(R2026a)
+VER|Navigation Toolbox|26.1|(R2026a)
+VER|Optimization Toolbox|26.1|(R2026a)
+VER|ROS Toolbox|26.1|(R2026a)
+VER|Reinforcement Learning Toolbox|26.1|(R2026a)
+VER|Robotics System Toolbox|26.1|(R2026a)
+VER|STM32 Microcontroller Blockset|26.1|(R2026a)
+VER|Sensor Fusion and Tracking Toolbox|26.1|(R2026a)
+VER|Signal Processing Toolbox|26.1|(R2026a)
+VER|Simscape|26.1|(R2026a)
+VER|Simscape Battery|26.1|(R2026a)
+VER|Simscape Electrical|26.1|(R2026a)
+VER|Simscape Fluids|26.1|(R2026a)
+VER|Simscape Multibody|26.1|(R2026a)
+VER|Simulink|26.1|(R2026a)
+VER|Simulink Coder|26.1|(R2026a)
+VER|Simulink Control Design|26.1|(R2026a)
+VER|Simulink Design Optimization|26.1|(R2026a)
+VER|Simulink PLC Coder|26.1|(R2026a)
+VER|Stateflow|26.1|(R2026a)
+VER|Statistics and Machine Learning Toolbox|26.1|(R2026a)
+VER|Symbolic Math Toolbox|26.1|(R2026a)
+VER|System Identification Toolbox|26.1|(R2026a)
+VER|Vision HDL Toolbox|26.1|(R2026a)
+LIC RL=1 DL=1 ROB=1 PAR=1
+    {'MaxEpisodes'               }
+    {'MaxStepsPerEpisode'        }
+    {'StopOnError'               }
+    {'SimulationStorageType'     }
+    {'SaveSimulationDirectory'   }
+    {'SaveFileVersion'           }
+    {'ScoreAveragingWindowLength'}
+    {'StopTrainingCriteria'      }
+    {'StopTrainingValue'         }
+    {'SaveAgentCriteria'         }
+    {'SaveAgentValue'            }
+    {'SaveAgentDirectory'        }
+    {'Verbose'                   }
+    {'Plots'                     }
+    {'UseParallel'               }
+    {'ParallelizationOptions'    }
+
+  rlTrainingOptions with properties:
+
+                   MaxEpisodes: 500
+            MaxStepsPerEpisode: 500
+                   StopOnError: "on"
+         SimulationStorageType: "memory"
+       SaveSimulationDirectory: "savedSims"
+               SaveFileVersion: "-v7"
+    ScoreAveragingWindowLength: 5
+          StopTrainingCriteria: "AverageSteps"
+             StopTrainingValue: 500
+             SaveAgentCriteria: "none"
+                SaveAgentValue: "none"
+            SaveAgentDirectory: "savedAgents"
+                       Verbose: 0
+                         Plots: "training-progress"
+                   UseParallel: 0
+        ParallelizationOptions: [11 rl.option.ParallelTraining]
+
+rl.logging.FileLogger
+    {'LoggingOptions'       }
+    {'EpisodeFinishedFcn'   }
+    {'AgentStepFinishedFcn' }
+    {'AgentLearnFinishedFcn'}
+
+                       ExplorationModel: [11 struct]
+                TargetPolicySmoothModel: [11 struct]
+                  ActorOptimizerOptions: [11 struct]
+                 CriticOptimizerOptions: [11 struct]
+            BatchDataRegularizerOptions: []
+                     TargetSmoothFactor: 0.0050
+                  TargetUpdateFrequency: 2
+    ResetExperienceBufferBeforeTraining: 0
+                         SequenceLength: 1
+                          MiniBatchSize: 64
+                    NumStepsToLookAhead: 1
+                 ExperienceBufferLength: 10000
+                             SampleTime: 1
+                         DiscountFactor: 0.9900
+                             InfoToSave: [11 struct]
+                  PolicyUpdateFrequency: 2
+                      NumWarmStartSteps: 64
+                   MaxMiniBatchPerEpoch: 100
+                               NumEpoch: 1
+                      LearningFrequency: -1
+
+                          Mean: 0
+    StandardDeviationDecayRate: 0
+             StandardDeviation: 0.3162
+          StandardDeviationMin: 0.1000
+                    LowerLimit: -Inf
+                    UpperLimit: Inf
+                         class: 'rl.option.GaussianActionNoise'
+
+                          Mean: 0
+    StandardDeviationDecayRate: 0
+             StandardDeviation: 0.4472
+          StandardDeviationMin: 0.1000
+                    LowerLimit: -0.5000
+                    UpperLimit: 0.5000
+                         class: 'rl.option.GaussianActionNoise'
+
+              steps: 50
+          maxAbsRad: 0.0052
+         meanAbsRad: 0.0027
+    fractionAtBound: 0
+
+                steps: 50
+            maxAbsRad: 0.0052
+           meanAbsRad: 0.0027
+      fractionAtBound: 0
+    minusGreedyStdRad: [0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030 0.0030  ] (1350 double)
+
+         class: 'rl.function.rlContinuousDeterministicActor'
+    learnables: 20103
+        layers: "nnet.cnn.layer.FeatureInputLayer:input_1; nnet.cnn.layer.FullyConnectedLayer:fc_1; nnet.cnn.layer.ReLULayer:relu_body; nnet.cnn.layer.FullyConnectedLayer:fc_body; nnet.cnn.layer.ReLULayer:body_output; nnet.cnn.layer.FullyConnectedLayer:output; nnet.cnn.layer.TanhLayer:tanh; nnet.cnn.layer.ScalingLayer:scale"
+
+         class: 'rl.function.rlQValueFunction'
+    learnables: 36737
+        layers: "nnet.cnn.layer.ConcatenationLayer:concat; nnet.cnn.layer.ReLULayer:relu_body; nnet.cnn.layer.FullyConnectedLayer:fc_body; nnet.cnn.layer.ReLULayer:body_output; nnet.cnn.layer.FeatureInputLayer:input_1; nnet.cnn.layer.FullyConnectedLayer:fc_1; nnet.cnn.layer.FeatureInputLayer:input_2; nnet.cnn.layer.FullyConnectedLayer:fc_2; nnet.cnn.layer.FullyConnectedLayer:output"
+

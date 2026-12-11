@@ -1,0 +1,49 @@
+Sampling 20 validated routes...
+Running scripted evidence...
+Sampling 30 baseline routes...
+20 valid resets; clipping and both constraint checks passed; 4 scripted traces passed.
+Random policy: 0/30 successes, mean return -8.451
+RESULT validate_env PASS D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\validation-20261211-232123-296 (162.7s)
+SAC
+   128   128     7     7
+
+     2
+
+SAC
+   128   128   128     1
+
+     2
+
+SAC
+   128   128   128     1
+
+     2
+
+TD3
+   128   128     7
+
+     2
+
+TD3
+   128   128   128     1
+
+     2
+
+TD3
+   128   128   128     1
+
+     2
+
+D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\agent-interfaces-20261211-232432-632
+RESULT checkAgentInterfaces PASS D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\agent-interfaces-20261211-232432-632 (30.0s)
+        Pose           X            Y            Z        TcpX         TcpY         TcpZ      ParentOnlyCollision    AdoptedPolicyCollision
+    ____________    _______    ___________    _______    _______    ___________    _______    ___________________    ______________________
+
+    "home"           0.3595    -2.0982e-12     0.6435     0.2561    -2.6045e-12     0.6435           true                    true          
+    "task-start"    0.30702    -5.2213e-12    0.59027    0.30702    -5.9376e-12    0.48687           true                    false         
+
+RESULT checkRobotSetup PASS (2.4s)
+  Reusing reuse-fixture-20261211-232437-424-20261211-232438-425
+Cache checks passed: reuse, settings change, file damage and stale source.
+RESULT checkRunEvidence PASS (3.6s)
+SHAREDSOURCE 1140e635af0ddda6f4fef38007a9ed12488067b31b84c38f490bc8daa8855716

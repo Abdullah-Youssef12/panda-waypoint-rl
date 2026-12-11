@@ -1,0 +1,86 @@
+rl.policy.rlAdditiveNoisePolicy
+EXPLORE steps=200 maxabs=0.01 fracAtBound=0.974 meanabs=0.009859 reason=
+Custom
+FHSTOP: Expected StopTrainingCriteria to match one of these values:
+
+'none', 'AverageSteps', 'GlobalStepCount', 'EpisodeCount', 'EpisodeSteps', 'AverageReward', 'EpisodeReward', 'EvaluationStatistic', 'Custom'
+
+The input did not match any of the valid values.
+  MATFileLoggingOptions with properties:
+
+      LoggingDirectory: "C:\Users\ahmed medhat\AppData\Local\Temp\td3probe323660"
+          FileNameRule: "loggedData<id>"
+               Version: "-v7"
+        UseCompression: 1
+             Overwrite: 0
+    DataWriteFrequency: 1
+           MaxEpisodes: 500
+
+TRAIN wall=11.88 s, steps=800, eps=2
+    {'EpisodeIndex'       }
+    {'EpisodeReward'      }
+    {'EpisodeSteps'       }
+    {'AverageReward'      }
+    {'TotalAgentSteps'    }
+    {'AverageSteps'       }
+    {'EpisodeQ0'          }
+    {'SimulationInfo'     }
+    {'EvaluationStatistic'}
+    {'TrainingOptions'    }
+
+   400   400
+
+LEARN calls=6
+                  ActorLoss: []
+                 CriticLoss: [0.0061 0.0167]
+                   TDTarget: [0.0287 0.2246 0.0400 -0.0765 -0.0598 0.1374 -0.1452 -0.1306 -0.0342 -0.1404 -0.0137 0.0505 0.1327 -0.1980 0.0580 0.0575  ] (164 single)
+                    TDError: [0.0643 0.1387 0.0598 0.1480 0.1166 0.0768 0.2247 0.1936 0.1153 0.2007 0.0954 0.0794 0.0677 0.2668 0.0786 0.0791 0.0643  ] (164 single)
+                SampleIndex: [327 177 369 140 88 139 171 385 212 115 189 72 185 286 131 99 328 204 73 318 128 372 184 383 169 159 298 279 62 330 265  ] (164 double)
+                  MaskIndex: [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]
+                      Agent: [11 rl.agent.rlTD3Agent]
+     ActorGradientStepCount: 0
+    CriticGradientStepCount: 2
+               EpisodeCount: 1
+             AgentStepCount: 400
+            AgentLearnCount: 1
+
+                  ActorLoss: -0.2514
+                 CriticLoss: [0.0643 0.0959]
+                   TDTarget: [-0.0404 -0.1261 0.0790 -2.6887e-04 -0.0069 0.0364 0.0180 0.0103 0.1414 0.0427 -0.0884 -0.0543 -0.1346 0.0456 -0.1471  ] (164 single)
+                    TDError: [0.3708 0.4931 0.2866 0.3692 0.3776 0.3207 0.3487 0.3447 0.2298 0.3254 0.4152 0.4088 0.5067 0.2931 0.4961 0.3785 0.3902  ] (164 single)
+                SampleIndex: [31 260 396 261 290 179 242 181 250 294 83 150 263 111 132 138 277 191 236 35 348 163 308 15 276 53 280 190 381 29 229  ] (164 double)
+                  MaskIndex: [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]
+                      Agent: [11 rl.agent.rlTD3Agent]
+     ActorGradientStepCount: 3
+    CriticGradientStepCount: 12
+               EpisodeCount: 1
+             AgentStepCount: 400
+            AgentLearnCount: 6
+
+EPI calls=2
+      EpisodeCount: 1
+       Environment: [11 rl.env.rlFunctionEnv]
+             Agent: [11 rl.agent.rlTD3Agent]
+        Experience: [4001 struct]
+       EpisodeInfo: [11 struct]
+    SimulationInfo: [11 struct]
+
+GlobalStepCount
+         EnvironmentName: 'rlFunctionEnv'
+               AgentName: "rlTD3Agent"
+               BlockPath: []
+            TrainingOpts: [11 rl.option.rlTrainingOptions]
+               HasCritic: 1
+        HardwareResource: {[11 struct]}
+            LearningRate: {[0.0100 0.0100]}
+       TrainingStartTime: "11-Dec-2026 23:20:30"
+        UserStopCriteria: "GlobalStepCount"
+           UserStopValue: 600
+             ElapsedTime: "00:00:10"
+          TrainingStatus: TrainingStopped
+    StopTrainingCriteria: "GlobalStepCount"
+       StopTrainingValue: 600
+             FinalResult: "Training finished after all agents reached stop training criteria."
+    TotalAgentLearnSteps: 6
+               Evaluator: []
+
