@@ -1,0 +1,19 @@
+﻿detach smoke proof 2026-12-12T14:54:58
+run D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-145332-312
+caller MATLAB: pid 16528 MATLAB.exe parent 3008 matlab.exe
+caller launcher: pid 3008 matlab.exe parent 20572 bash.exe
+worker: pid 2816 matlab.exe parent 28748 WmiPrvSE.exe
+before kill: status running globalSteps 120
+taskkill /PID 3008 /T /F:
+SUCCESS: The process with PID 19304 (child process of PID 16528) has been terminated.
+SUCCESS: The process with PID 16528 (child process of PID 3008) has been terminated.
+SUCCESS: The process with PID 3008 (child process of PID 20572) has been terminated.
+after kill: caller pid 16528 not running; worker pid 2816 matlab.exe parent 28748 WmiPrvSE.exe
+after kill: status running globalSteps 120
+worker finished 2026-12-12T14:56:06: status completed globalSteps 600
+policy.mat exists: True
+checkpoints: 3
+worker 2816 still running: True
+run.lock released: True
+worker 2816 exited by 2026-12-12T14:56:11: True
+worker.log lines: 0; errors: 0
