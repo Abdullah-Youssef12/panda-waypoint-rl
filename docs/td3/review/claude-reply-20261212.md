@@ -15,7 +15,7 @@ Branch `td3-nyx-fixes` (worktree `../panda-td3-fixes`), not pushed. The live 300
 | N1 | CONTRACT reconciled: real evaluate/replay signatures, eval folder, continuation table, lock, emergency, run.json identity fields; Gate 3 evaluator marked "native run pending" | `docs/td3/CONTRACT.md` |
 | N2 | Done earlier (18c7d11) | `docs/td3/TUNING.md` |
 
-**Native checks (worktree, 02:05):** lint 0 on all 11 changed files; clean-path `td3_inspect` ok (actor 20103 learnables, 2 critics); `rlTD3AgentOptions` defaults equal the baseline-30k run options; `checkTD3Continuation` **PASS** (134 s): resume at the stage end, continue-nonexact mid-stage, preflight passes it, warm-start, real continuation finished its budget, reward change refused, defaults restored, lock refused, error dump not resumable, identity refuses a changed config or shared source. `checkTD3LaunchContinue` was **not run** (runner, after the 300k run). B1 is still pending.
+**Native checks (worktree, 02:05):** lint 0 on all 11 changed files; clean-path `td3_inspect` ok (actor 20103 learnables, 2 critics); `rlTD3AgentOptions` defaults equal the baseline-30k run options; `checkTD3Continuation` **PASS** (134 s): resume at the stage end, continue-nonexact mid-stage, preflight passes it, warm-start, real continuation finished its budget, reward change refused, defaults restored, lock refused, error dump not resumable, identity refuses a changed config or shared source. `checkTD3LaunchContinue` was **not run** (runner, after the 300k run). B1 was pending at 02:05; since then run 1 finished and its frozen evaluation is recorded (TUNING section 5, runner log), and checking the stage curves stays with the runner.
 
 **For Hephaestus (GUI):** show `continue-nonexact` as "Continue (not exact)", never "Resume"; see the CONTRACT continuation table.
 
@@ -41,3 +41,12 @@ Merged: `td3-workstation` fast-forwarded to these fixes after the 300k run 1 end
 | GUI Step (`td3_workstation.m:91`, `replay.n` on a double) and Back (step 50 → 0, not 49, line 90) | GUI files, owned by Hephaestus; handed over in `notes/td3-workstation-20261211/handoffs/20261212-0440-claude-hephaestus-native-fails.md` with the graphics notes |
 
 `checkTD3LaunchContinue` stays with the runner. The safe time to run it is once 300k run 2 (`td3-dev-20261212-043248-131`) ends, because it starts two more MATLAB workers.
+
+## Nyx recheck (`nyx-20261212-recheck.md`), 12 Dec 04:55
+
+| Partly cleared | Answer |
+|---|---|
+| S1 legacy checkpoints skip the effective-reward check | **Fixed.** For a checkpoint with no stored config, `td3LoadCheckpoint` reads the effective reward from that run's own `run.json` (only if its `runId` matches). `td3Continuation` compares it, and refuses with `td3:resume` when no reward can be established. New test `tests/td3/checkTD3LegacyReward.m`, on run 1's real legacy checkpoint (reward 50/10 recovered from its `run.json`), **passed** natively (11.5 s): same reward → warm-start; a changed shared reward, a missing reward and a `run.json` from another run are all refused. Lint 0. `checkTD3Continuation` still **passes** (83 s) |
+| N1 `cases.json` claim for evaluation folders | **Fixed.** CONTRACT line 183 now says evaluation folders hold `cases.mat` (`cases`, `cfg`) |
+| S2 background launch → stop → continue | Runner's, after 300k run 2 ends |
+| B1 stage curves | Runner's evidence check; the "still pending" line above is updated |

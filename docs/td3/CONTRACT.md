@@ -180,7 +180,7 @@ The first 49 columns of both trace kinds are identical (the `rolloutCase` layout
 
 Training traces append: `Stage, Episode, GlobalStep, ErrorBeforeM, RewardProgress, RewardHold, RewardWaypoint, RewardSuccess, RewardActionChange, RewardStepCost, RewardTimeout, RewardFailure, Reason, Truncated`. `Reason` is empty while running, or the outcome on the final step.
 
-Case geometry for replay is in `cases.json`: `{"stage1":[{"id","q0":[7],"targets":[[x,y,z]×4]}], "stage2":..., "stage3":...}`. Evaluation folders hold their own `cases.json`.
+Case geometry for replay is in `cases.json`: `{"stage1":[{"id","q0":[7],"targets":[[x,y,z]×4]}], "stage2":..., "stage3":...}`. Evaluation folders do not: they hold `cases.mat` (variables `cases` and `cfg`), written by `td3_evaluate`.
 
 ## 8. Checkpoints [G2]
 
@@ -264,7 +264,7 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 |---|---|---|---|
 | `resume` | stage-end checkpoint, same mode, budget, overrides, reward, config and TD3 code | weights, buffer, optimiser, counters, curriculum position, RNG; the next stage starts a new `train()` call exactly as an uninterrupted run does | "Resume (stage boundary)". Matched the uninterrupted run within 5e-8 in the Gate 2 short-defaults check only: not proven for every configuration |
 | `continue-nonexact` | same settings and config, but a mid-stage or stop checkpoint, or changed TD3 code | the same, but `train()` restarts inside the stage, so MATLAB's loop counters, noise and update phase differ (Gate 2: weight gap 0.166 from a mid-stage checkpoint) | "Continue (not exact)". Never "resume" |
-| `warm-start` | mode, budget, overrides or config differ, or the checkpoint records no config (made before 12 Dec 2026) | weights, buffer, optimiser; counters restart at stage 1; agent options are rebuilt from the R2026a defaults plus this spec's overrides (a removed override does not stay active) | "Warm start" |
+| `warm-start` | mode, budget, overrides or config differ, or the checkpoint records no config (made before 12 Dec 2026; its reward is then taken from its own `run.json`, and the continuation is refused if that cannot be established) | weights, buffer, optimiser; counters restart at stage 1; agent options are rebuilt from the R2026a defaults plus this spec's overrides (a removed override does not stay active) | "Warm start" |
 | refused | `rewardOverrides` (or the effective reward) differ from the parent's | nothing: the buffer would mix transitions scored with two rewards | preflight fails: start a fresh run |
 
 ### App rules this contract relies on

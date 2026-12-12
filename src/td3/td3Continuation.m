@@ -10,11 +10,19 @@ function [kind,notes] = td3Continuation(ck,spec,cfg,td3Digest)
 %                       process differs from an uninterrupted run (Gate 2: weight gap 0.166).
 %   "warm-start"        anything else: weights, buffer and optimiser carry on; counters restart at
 %                       stage 1 and the agent options are rebuilt from the defaults plus spec.overrides.
-% A reward change is refused: the buffer holds transitions scored with the parent's reward.
+% A reward change is refused: the buffer holds transitions scored with the parent's reward. A legacy
+% checkpoint (no stored config) is compared through its run.json reward, and refused if there is none.
 if ~isfield(ck.spec,"rewardOverrides"), ck.spec.rewardOverrides = struct(); end
 hasConfig = isfield(ck,"configuration");
-rewardChanged = ~isequal(ck.spec.rewardOverrides,spec.rewardOverrides) || ...
-    hasConfig && ~isequal(ck.configuration.reward,cfg.reward);
+if hasConfig
+    parentReward = ck.configuration.reward;
+elseif isfield(ck,"parentReward") && ~isempty(ck.parentReward)   % legacy: from its run.json (td3LoadCheckpoint)
+    parentReward = ck.parentReward;
+else
+    error("td3:resume","Checkpoint %s records no reward (neither the checkpoint nor its run.json), so " + ...
+        "its buffer's reward is unknown. Start a fresh run",ck.id)
+end
+rewardChanged = ~isequal(ck.spec.rewardOverrides,spec.rewardOverrides) || ~isequal(parentReward,cfg.reward);
 if rewardChanged
     error("td3:resume","Checkpoint %s was trained with another reward; its buffer would mix two " + ...
         "objectives. Start a fresh run for a reward change",ck.id)
@@ -23,7 +31,8 @@ notes = strings(1,0);
 same = all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides"]));
 if ~same, notes(end+1) = "mode, budget or overrides differ from "+ck.runId; end
 if ~hasConfig
-    notes(end+1) = "the checkpoint does not record its config (made before 12 Dec 2026)";
+    notes(end+1) = "the checkpoint does not record its config (made before 12 Dec 2026); its reward " + ...
+        "was checked against its run.json";
 elseif ~isequal(ck.configuration,cfg)
     notes(end+1) = "the shared config differs from the checkpoint's";
 end

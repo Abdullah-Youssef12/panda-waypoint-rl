@@ -31,4 +31,17 @@ assert(string(checkpoint.sharedSource)==here,"td3:checkpoint", ...
 obs = getObservationInfo(agent); act = getActionInfo(agent);
 assert(isequal(obs.Dimension,[20 1]) && isequal(act.Dimension,[7 1]),"td3:checkpoint", ...
     "Checkpoint %s has the wrong observation or action size",id)
+if ~isfield(checkpoint,"configuration")   % made before 12 Dec: its own run.json may hold the reward
+    checkpoint.parentReward = runRecordReward(fileparts(fileparts(folder)),checkpoint);
+end
+end
+
+function reward = runRecordReward(runDir,ck)
+% Effective reward of the run that wrote ck, from that run's run.json; [] if it cannot be established.
+reward = [];
+try
+    r = jsondecode(fileread(fullfile(runDir,"run.json")));
+    if string(r.runId)==string(ck.runId), reward = r.configuration.reward; end
+catch
+end
 end
