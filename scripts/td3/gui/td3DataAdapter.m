@@ -45,6 +45,7 @@ switch action
     case "detail"
         data = struct('state',"No run yet",'summary',{{'Status','No run yet'}}, ...
             'config',struct(),'configSource',"No inspected options yet",'spec',struct(), ...
+            'variantText',"off (legacy/default)", ...
             'episodes',table(),'learning',table(),'events',table(),'checkpoints',strings(0,1), ...
             'replays',struct('label',{},'source',{},'which',{}),'evaluations',table(),'evaluationFolders',strings(0,1), ...
             'reason',"No run yet. Select a saved run or prepare a draft.");
@@ -61,6 +62,11 @@ switch action
         data.config = struct(); data.configSource = "Selected run.json.agentOptions";
         if ~isempty(fieldnames(run))
             data.config = normalizedConfig(run);
+            if isfield(run,'variant') && isfield(run.variant,'summary')
+                data.variantText = string(run.variant.summary);
+            elseif isfield(run,'spec') && isfield(run.spec,'variant')
+                [~,data.variantText] = td3Variant(run.spec.variant);
+            end
             if isfield(run,'spec'), data.spec = draftFromSpec(run.spec); end
             if hasFunction(root,'td3_run_spec') && isfile(fullfile(folder,'spec.mat'))
                 try
@@ -70,6 +76,7 @@ switch action
                 end
             end
         else
+            data.variantText = "Awaiting run.json";
             data.reason = "run.json not written yet or unavailable. Waiting for the worker; no defaults substituted.";
         end
         if hasFunction(root,'td3_run_state')
@@ -101,6 +108,9 @@ switch action
         elseif ~isempty(data.episodes)
             valid = isfinite(data.episodes.Episode) & isfinite(data.episodes.GlobalStep) & isfinite(data.episodes.Return);
             data.episodes = data.episodes(valid,:);
+            if ismember('StartWaypoint',data.episodes.Properties.VariableNames)
+                data.episodes = movevars(data.episodes,'StartWaypoint','After','Episode');
+            end
         end
         data.learning = readCsv(fullfile(folder,'learning.csv')); % NaN stays NaN: no update is not a zero loss.
         data.events = readCsv(fullfile(folder,'events.csv'));
@@ -161,6 +171,12 @@ switch action
         data = "Evaluation started: "+string(evalDir)+". It is listed below when finished; this is not completion.";
     case "evalcases"
         data = evaluationCases(string(varargin{1}));
+    case "benchmark"
+        prepareBackend(root); data = benchmarkLines(root,string(varargin{1}));
+    case "variant"
+        prepareBackend(root); variant = struct();
+        if isfield(varargin{1},'variant'), variant = varargin{1}.variant; end
+        [~,data] = td3Variant(variant);
     case "replay"
         prepareBackend(root); item = varargin{1};
         data = td3_replay(string(item.source),item.which,Parent=varargin{2});
@@ -276,6 +292,7 @@ end
 for key = ["configuration","seeds","stageSteps","resume","rewardDiffersFromShared","sharedSource","sharedReward","source","caseDigest"]
     if isfield(run,key), config.(key) = run.(key); end
 end
+if isfield(run,'variant'), config.variantRecord = run.variant; end
 if isfield(run,'configuration')
     cfg = run.configuration;
     if isfield(cfg,'hiddenUnits'), config.hiddenUnits = cfg.hiddenUnits; end
@@ -296,10 +313,11 @@ draft = spec;
 if isfield(draft,'schema'), draft = rmfield(draft,'schema'); end
 if string(draft.mode)=="dev", draft.mode = 'development'; end
 if ~isfield(draft,'rewardOverrides'), draft.rewardOverrides = struct(); end
+if ~isfield(draft,'variant'), draft.variant = struct(); end
 end
 
 function spec = buildSpec(draft)
-allowed = {'name','mode','budget','checkpointEvery','traceEvery','monitor','overrides','rewardOverrides','approvalNote','resumeFrom'};
+allowed = {'name','mode','budget','checkpointEvery','traceEvery','monitor','overrides','rewardOverrides','variant','approvalNote','resumeFrom'};
 assert(all(ismember(fieldnames(draft),allowed)),'td3:UnsupportedDraft','Unsupported draft fields; nothing will be silently dropped.');
 mode = string(draft.mode); if mode=="development", mode = "dev"; end
 pairs = namedargs2cell(rmfield(draft,'mode'));
@@ -397,6 +415,12 @@ if ~isempty(evals)
     rows = convertvars(rows,@isnumeric,@(x) arrayfun(@numText,x));
     rows.Properties.VariableNames = {'Evaluation','Status','Checkpoint','Successes','Cases','Waypoints','Median final error (m)','Message'};
     folders = string(evals.Folder);
+    rows.Variant = repmat("off (legacy/default)",height(rows),1);
+    for k = 1:height(rows)
+        info = readJson(fullfile(folders(k),'eval.json'),'td3-eval/1');
+        if isfield(info,'variant'), rows.Variant(k) = string(info.variant);
+        elseif string(evals.Status(k))~="completed", rows.Variant(k) = "Awaiting eval.json"; end
+    end
 end
 end
 
@@ -411,6 +435,58 @@ rows = convertvars(rows(:,keep),@isnumeric,@(x) arrayfun(@numText,x));
 headings = dictionary(["CaseId" "Success" "Waypoints" "Termination" "FinalErrorM" "MeanIncrementRad" "SimulatedSeconds" "Return"], ...
     ["Case" "Success (1/0)" "Waypoints reached" "Termination" "Final error (m)" "Mean increment (rad)" "Simulated time (s)" "Return"]);
 rows.Properties.VariableNames = cellstr(headings(string(keep)));
+end
+
+function lines = benchmarkLines(root,id)
+% TUNING section 9: compare saved evaluations, never training/smoke returns.
+baseline = fullfile(root,'output','td3-eval-20261212-144122-614');
+lines = ["Target: run 4 at 300k vs run 3 ckpt-0160083; same frozen 10 seed-201 full-route cases (starts at W1)."; ...
+    "60k / 150k are secondary; if stopped early, label the actual last checkpoint. The five-change bundle needs ablations to separate causes."];
+base = readJson(fullfile(baseline,'eval.json'),'td3-eval/1');
+if ~isfield(base,'checkpoint') || string(base.checkpoint)~="ckpt-0160083" || ...
+        ~isfield(base,'runId') || string(base.runId)~="td3-dev-20261212-100303-651"
+    lines(end+1) = "Baseline evidence unavailable; no matched result claimed."; return;
+end
+lines(end+1) = "Run 3 baseline: "+evalScore(base);
+if id=="", lines(end+1) = "Select a run; no run 4 result yet."; return; end
+run = readJson(fullfile(root,'output',id,'run.json'),'td3-run/1');
+if isfield(run,'mode') && string(run.mode)=="smoke"
+    lines(end+1) = "Selected: "+id+" | wiring smoke only, not run 4's development result."; return;
+end
+evals = td3_list_evals(fullfile(root,'output'));
+evals = evals(evals.RunId==id & evals.Status=="completed",:);
+lines(end+1) = "Selected: "+id;
+if isempty(evals), lines(end+1) = "No completed frozen evaluation yet; comparison pending."; return; end
+for k = 1:height(evals)
+    folder = string(evals.Folder(k)); info = readJson(fullfile(folder,'eval.json'),'td3-eval/1');
+    if ~isfield(info,'checkpoint')
+        lines(end+1) = "Evaluation metadata unavailable; retry after refresh."; continue; %#ok<AGROW>
+    end
+    match = false;
+    try
+        a = load(fullfile(baseline,'cases.mat'),'cases','cfg');
+        b = load(fullfile(folder,'cases.mat'),'cases','cfg');
+        ca = readCsv(fullfile(baseline,'episodes.csv')); cb = readCsv(fullfile(folder,'episodes.csv'));
+        ca = ca(ca.Controller=="TD3",:); cb = cb(cb.Controller=="TD3",:);
+        match = info.seed==201 && info.cases==10 && height(ca)==10 && height(cb)==10 && ...
+            contains(string(info.policy),'greedy') && isequal(sort(ca.CaseId),sort(cb.CaseId)) && ...
+            isequaln(a.cases,b.cases) && isequaln(a.cfg,b.cfg) && strcmp(base.sharedSource,info.sharedSource);
+    catch
+        % Missing geometry/provenance is unverified, not a match inferred from the seed.
+    end
+    label = "[!] Frozen-case/config match unverified";
+    if match, label = "[i] Same frozen 10 cases, config and shared source verified"; end
+    source = string(info.checkpoint); if source=="", source = "policy.mat (recorded evaluation source)"; end
+    lines(end+1) = label+" | "+source+" | "+evalScore(info); %#ok<AGROW>
+end
+end
+
+function text = evalScore(info)
+text = "Metrics unavailable";
+keys = {'successes','cases','waypoints','jointLimits','collisions','medianFinalErrorM'};
+if ~all(isfield(info,keys)), return; end
+text = compose('%d/%d successes; %d waypoints; %d joint limits; %d self collisions; median final error %.4g m', ...
+    info.successes,info.cases,info.waypoints,info.jointLimits,info.collisions,info.medianFinalErrorM);
 end
 
 function text = numText(value)

@@ -30,7 +30,9 @@ status = struct('update',@update,'reset',@reset,'outcome',outcome,'step',step,'d
         fraction = min(1,max(0,frame.dwell/holdSteps)); fill.Position(3) = max(eps,fraction); fill.Visible = 'off';
         if fraction>0, fill.Visible = 'on'; end
         reward.Text = compose('Step reward %+.3f',frame.reward);
-        completed.Text = compose('Targets completed %d / 4',frame.completed);
+        total = 4;
+        if isfield(frame,'startWaypoint'), total = 5-frame.startWaypoint; end
+        completed.Text = compose('Targets completed %d / %d this episode',frame.completed,total);
     end
     function reset()
         outcome.Text = 'No saved trace loaded'; outcome.FontColor = [0.35 0.39 0.44];

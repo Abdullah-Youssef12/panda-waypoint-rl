@@ -32,6 +32,33 @@ if isfile(evidence)
     assert(contains(inspected.configSource,'inspected 11 Dec'));
 end
 snapshot = td3DataAdapter("snapshot",root);
+variantRun = "";
+for k = 1:numel(snapshot.runs)
+    try
+        record = jsondecode(fileread(fullfile(snapshot.runs(k).folder,'run.json')));
+    catch
+        continue; % A new worker can create its folder before writing run.json.
+    end
+    if ~isfield(record,'variant'), continue; end
+    data = td3DataAdapter("detail",root,string(snapshot.runs(k).id));
+    if ~isfield(data.config,'variantRecord'), continue; end
+    variantRun = string(snapshot.runs(k).id);
+    spec = td3DataAdapter("spec",root,data.spec);
+    assert(isequal(td3Variant(spec.variant),td3Variant(data.spec.variant)));
+    assert(strcmp(data.variantText,data.config.variantRecord.summary));
+    assert(isempty(td3DataAdapter("validate",root,data.spec)));
+    bad = data.spec; bad.variant.unknown = true;
+    assert(~isempty(td3DataAdapter("validate",root,bad)));
+    if ~isempty(data.episodes)
+        assert(strcmp(data.episodes.Properties.VariableNames{2},'StartWaypoint'));
+    end
+end
+benchmark = td3DataAdapter("benchmark",root,"td3-dev-20261212-100303-651");
+if isfile(fullfile(root,'output','td3-eval-20261212-144122-614','eval.json'))
+    assert(any(contains(benchmark,'Same frozen 10 cases, config and shared source verified')));
+else
+    assert(any(contains(benchmark,'Baseline evidence unavailable')));
+end
 for name = ["dev-tuned-v1","dev-tuned-v2-reward"]
     for k = 1:numel(snapshot.runs)
         file = fullfile(snapshot.runs(k).folder,'run.json');
@@ -69,6 +96,20 @@ if openWindow
     assert(numel(ui.symptoms.Items) == 10);
     ui.presetChoice.Value = 'baseline-defaults'; ui.loadPreset();
     assert(any(strcmp(ui.settings.Data(:,2),'baseline-defaults')));
+    if variantRun~=""
+        ui.runChoice.Value = char(variantRun); ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
+        assert(any(contains(string(ui.variantNote.Text),'Run variant: input scale')));
+        assert(any(contains(string(ui.trainMessage.Text),'Variant: input scale')));
+        noiseRow = find(strcmp(ui.settings.Data(:,1),'Exploration noise scale'),1);
+        assert(contains(string(ui.settings.Data{noiseRow,4}),'rad / agent x 0.01 rad'));
+        if istable(ui.episodesTable.Data)
+            assert(ismember('StartWaypoint',ui.episodesTable.Data.Properties.VariableNames));
+        else
+            assert(contains(string(ui.episodesTable.Data{1}),'No recorded episodes yet'));
+        end
+        assert(any(contains(string(ui.benchmarkText.Value),'ckpt-0160083')));
+        assert(~startsWith(string(ui.status.Text),'[!] Refresh failed'));
+    end
     % Read-only real-data integration. No Start/Stop/preflight callbacks are invoked.
     for k = 1:numel(snapshot.runs)
         data = td3DataAdapter("detail",root,string(snapshot.runs(k).id));
@@ -77,7 +118,7 @@ if openWindow
         assert(strcmp(ui.replayButton.Enable,'on'));
         countFigures = numel(findall(groot,'Type','figure'));
         ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
-        assert(strcmp(ui.scrub.Enable,'on')); % A load error leaves controls disabled.
+        assert(strcmp(ui.scrub.Enable,'on'),'%s: %s',string(snapshot.runs(k).id),strjoin(string(ui.footer.Text),' '));
         assert(numel(findall(groot,'Type','figure'))==countFigures);
         ui.scrub.Value = min(2,ui.scrub.Limits(2)); ui.scrub.ValueChangedFcn(ui.scrub,[]);
         ui.runChoice.Value = ''; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);

@@ -50,7 +50,7 @@ presetChoice = uidropdown(presets,'Items',{'baseline-defaults','dev-tuned-v1','d
 uibutton(presets,'Text','Load preset','ButtonPushedFcn',@loadPreset);
 note = uilabel(cg,'Text','[i] Loading a preset only changes the draft. Select a setting for meaning, reason and range.', ...
     'WordWrap','on'); note.Layout.Column = [1 2];
-settingsTable = uitable(cg,'ColumnName',{'Setting','Draft (edit)','Inspected value','Units'}, ...
+settingsTable = uitable(cg,'ColumnName',{'Setting','Draft (edit)','Inspected value','Units: draft / run'}, ...
     'ColumnEditable',[false true false false],'RowName',{},'ColumnWidth',{175,150,'1x',160}, ...
     'CellSelectionCallback',@settingHelp,'CellEditCallback',@editSetting);
 settingsHelp = uitextarea(cg,'Editable','off');
@@ -113,7 +113,7 @@ diagnosticText = uitextarea(dg,'Editable','off');
 rulesText = uitextarea(dg,'Editable','off','Value',ruleLines()); rulesText.Layout.Column = [1 2];
 
 pg = uigridlayout(compare,[5 2]); pg.RowHeight = {56,34,'1x',40,105};
-compareNote = uilabel(pg,'Text','[i] Compare fixed development cases with matching shared config and budget. Training return alone does not select a policy.', ...
+compareNote = uilabel(pg,'Text','[i] Run 4 benchmark: run 3 ckpt-0160083 on the same frozen 10 seed-201 full-route cases, starting at W1. Training and wiring smoke returns are secondary.', ...
     'WordWrap','on'); compareNote.Layout.Column = [1 2];
 compareA = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
 compareB = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
@@ -126,7 +126,7 @@ decisionText = uitextarea(pg,'Editable','off','Value', ...
     'A persisted decision log awaits backend support.'}); decisionText.Layout.Column = [1 2];
 
 eg = uigridlayout(evaluate,[6 2]); eg.RowHeight = {40,44,30,130,'1x',40};
-evaluationNote = uilabel(eg,'Text','[i] Development evaluation uses a frozen greedy policy: no learning or exploration. Final assessment (seed 301) stays locked.', ...
+evaluationNote = uilabel(eg,'Text','[i] Run 4 vs run 3 ckpt-0160083: same frozen 10 seed-201 full-route cases, starts at W1; greedy, no learning or exploration. Final seed 301 stays locked.', ...
     'WordWrap','on'); evaluationNote.Layout.Column = [1 2];
 evalButton = uibutton(eg,'Text','Evaluate development cases','Enable','off','ButtonPushedFcn',@evaluateRun);
 exportButton = uibutton(eg,'Text','Export recorded evidence','Enable','off','ButtonPushedFcn',@exportRun);
@@ -136,12 +136,14 @@ evaluationTable = uitable(eg,'ColumnName',{'Evidence','Availability'},'RowName',
     'CellSelectionCallback',@(s,e) showCases(e.Indices)); evaluationTable.Layout.Column = [1 2];
 caseTable = uitable(eg,'ColumnName',{'Cases'},'Data',{'Select an evaluation above to list its cases.'},'RowName',{});
 caseTable.Layout.Column = [1 2];
+benchmarkText = uitextarea(eg,'Editable','off'); benchmarkText.Layout.Row = 7; benchmarkText.Layout.Column = [1 2];
 evaluationFooter = uilabel(eg,'Text','No evaluation yet. Exports must include real case IDs, source/config provenance, failures and units.', ...
     'WordWrap','on'); evaluationFooter.Layout.Column = [1 2];
+evaluationFooter.Layout.Row = 6;
 caseKey = ""; compareKey = "";
 
 % Native panels and the existing controls share the Progress 2 / Doritos palette.
-cg.RowHeight = {34,48,'1x',132,38,52}; cg.ColumnWidth = {'1.84x',620};
+cg.RowHeight = {34,100,'1x',132,38,52}; cg.ColumnWidth = {'1.84x',620};
 settingsTable.Parent = panelGrid(cg,'Draft settings',[0.96 0.98 1],3,1);
 settingsHelp.Parent = panelGrid(cg,'Setting help',[1 1 1],3,2);
 configText.Parent = panelGrid(cg,'Draft, recorded configuration & preflight',[0.96 0.97 0.98],4,[1 2]);
@@ -159,7 +161,7 @@ phasePanel.Parent = panelGrid(tg,'Your role at this phase',[0.99 0.99 0.95],3,[1
 phasePanel.Layout.Row = 1; phasePanel.Layout.Column = 1;
 phaseHeading = findobj(phasePanel,'Type','uilabel'); delete(phaseHeading);
 phasePanel.ColumnWidth = {'1x'}; phaseChoice.Layout.Column = 1; phaseText.Layout.Column = 1;
-tg.RowHeight = {52,'1x',162}; tg.ColumnWidth = {'1.84x',620};
+tg.RowHeight = {88,'1x',162}; tg.ColumnWidth = {'1.84x',620};
 
 og.RowHeight = {44,34,'1x',48,120}; og.ColumnWidth = {'1.84x',620};
 replayPanel.Title = 'Saved Panda replay'; replayPanel.BorderType = 'line'; replayPanel.BackgroundColor = [1 1 1];
@@ -194,7 +196,7 @@ rawTab = uitab(comparisonTabs,'Title','Full recorded details');
 comparisonDetails = uitextarea(uigridlayout(rawTab,[1 1]),'Editable','off','FontName','Consolas','FontSize',11);
 decisionText.Parent = panelGrid(pg,'One-change review',[0.99 0.99 0.95],5,[1 2]);
 
-eg.RowHeight = {40,38,34,140,'1x',44};
+eg.RowHeight = {56,38,34,120,'1x',44,110};
 evaluationTable.Parent = panelGrid(eg,'Development evaluations',[0.95 0.98 0.95],4,[1 2]);
 caseTable.Parent = panelGrid(eg,'Recorded cases - select an evaluation above',[0.95 0.98 0.95],5,[1 2]);
 for component = [settingsTable settingsHelp configText frameText checkpointText symptoms rulesText compareA compareB decisionText evaluationTable caseTable]
@@ -216,7 +218,8 @@ fig.UserData = struct('root',root,'timer',poller,'tabs',tabs,'settings',settings
     'configText',configText,'footer',footer,'compareA',compareA,'compareB',compareB,'caseTable',caseTable, ...
     'evaluationTable',evaluationTable,'checkpointChoice',checkpointChoice,'frameText',frameText, ...
     'speedChoice',speedChoice,'cameraChoice',cameraChoice,'replayStatus',replayStatus,'replayAxes',replayAxes,'traceAxes',traceAxes, ...
-    'differenceTable',differenceTable,'comparisonDetails',comparisonDetails);
+    'differenceTable',differenceTable,'comparisonDetails',comparisonDetails,'trainMessage',trainMessage, ...
+    'variantNote',note,'episodesTable',episodesTable,'benchmarkText',benchmarkText,'observationNote',observationNote);
 start(poller);
 
     function refresh(varargin)
@@ -228,15 +231,19 @@ start(poller);
             previousConfig = detail.config;
             detail = td3DataAdapter("detail",root,string(runChoice.Value));
             if ~isequaln(previousConfig,detail.config), showSettings(); end
-            note.Text = "[i] "+detail.configSource+". Draft overrides are shown separately.";
+            noteText = "[i] "+detail.configSource+". Draft overrides are shown separately.";
+            noteText = noteText+newline+"Run variant: "+detail.variantText+newline+ ...
+                "Draft variant: "+td3DataAdapter("variant",root,draft);
             if ~isempty(fieldnames(draft.rewardOverrides))
-                note.Text = note.Text+" [!] Draft uses a TD3-only reward variant; returns differ from the shared SAC scale.";
+                noteText = noteText+" [!] Draft uses a TD3-only reward variant; returns differ from the shared SAC scale.";
             end
+            note.Text = noteText;
             status.Text = "[i] " + replace(string(detail.state),"_"," ");
             status.Tooltip = char(string(snapshot.reason)); statusDetail.Text = "Saved records | refresh every 5 s";
             if ~isempty(snapshot.locks), statusDetail.Text = "[!] Run lock held: "+strjoin(snapshot.locks,", "); end
             statusDetail.Tooltip = char(string(snapshot.reason)); runChoice.Tooltip = char(string(runChoice.Value));
             trainMessage.Text = string(detail.reason); if ~startsWith(trainMessage.Text,"["), trainMessage.Text = "[i] "+trainMessage.Text; end
+            trainMessage.Text = "[i] Variant: "+detail.variantText+newline+trainMessage.Text;
             metrics.Data = detail.summary;
             configText.Value = configLines();
             setCapability(startButton,'start'); setCapability(stopButton,'stop');
@@ -261,6 +268,9 @@ start(poller);
             setTelemetry(learningTable,detail.learning,'No learner rows yet. NaN means no update, never zero loss.');
             setTelemetry(eventsTable,detail.events,'No recorded events yet.');
             setTelemetry(episodesTable,detail.episodes,'No recorded episodes yet.');
+            if ~isempty(detail.episodes), episodesTable.ColumnName = friendlyNames(detail.episodes.Properties.VariableNames); end
+            episodesTable.Tooltip = 'Start waypoint is the first target in this episode. Waypoints counts targets reached this episode; earlier targets were skipped. Older runs have no StartWaypoint column.';
+            benchmarkText.Value = td3DataAdapter("benchmark",root,string(runChoice.Value));
             if isempty(detail.episodes)
                 emptyAxes(returnAxes,'Episode return','No recorded episodes yet');
             else
@@ -284,9 +294,14 @@ start(poller);
                     'replay any case in Observe (Greedy frozen entries). Export has no API yet.'],numel(detail.evaluationFolders));
             end
             if isempty(compareA.Value), compareA.Value = runChoice.Value; end
-            if isempty(compareB.Value)
+            if isempty(compareB.Value) && ~isempty(compareA.Value)
                 others = setdiff(string(compareB.ItemsData),["" string(compareA.Value)],'stable');
-                if ~isempty(others), compareB.Value = char(others(1)); end
+                baseline = "td3-dev-20261212-100303-651";
+                if ismember(baseline,others)
+                    compareB.Value = char(baseline);
+                elseif ~isempty(others)
+                    compareB.Value = char(others(1));
+                end
             end
             fromTimer = ~isempty(varargin) && isa(varargin{1},'timer');
             showComparison(~fromTimer);
@@ -339,7 +354,11 @@ start(poller);
             setting = cards.settings(settingRows(row));
             proposed = draftValue(string(setting.id)); actual = "Unavailable";
             if isfield(detail.config,setting.id), actual = valueText(detail.config.(setting.id)); end
-            data(row,:) = {setting.label,char(proposed),char(actual),setting.units};
+            units = string(setting.units);
+            if isNoiseSetting(string(setting.id))
+                units = noiseUnits(draft)+" / "+noiseUnits(detail.config);
+            end
+            data(row,:) = {setting.label,char(proposed),char(actual),char(units)};
         end
         settingsTable.Data = data;
         settingHelp([],struct('Indices',[1 1]));
@@ -351,6 +370,12 @@ start(poller);
         settingsHelp.Value = {setting.label; ['Units: ' setting.units]; ''; ...
             ['What it does: ' setting.meaning]; ''; ['Why it matters: ' setting.why]; ''; ...
             ['Valid range: ' setting.validRange]; ''; ['Source: ' setting.provenance]};
+        if isNoiseSetting(string(setting.id))
+            settingsHelp.Value{2} = char("Units: draft "+noiseUnits(draft)+" / inspected "+noiseUnits(detail.config));
+            settingsHelp.Value = [string(settingsHelp.Value); ""; "Draft noise units: "+noiseUnits(draft); ...
+                "Inspected noise units: "+noiseUnits(detail.config); ...
+                "With action scaling, 1 agent unit = 0.01 rad. Full variant/noiseRad provenance is recorded below."];
+        end
     end
 
     function editSetting(~,event)
@@ -380,7 +405,8 @@ start(poller);
     end
 
     function lines = configLines()
-        lines = ["Draft proposals (explicit Start confirmation required):"; string(jsonencode(draft,PrettyPrint=true)); ...
+        lines = ["Draft variant: "+td3DataAdapter("variant",root,draft); "Run variant: "+detail.variantText; ...
+            "Draft proposals (explicit Start confirmation required):"; string(jsonencode(draft,PrettyPrint=true)); ...
             detail.configSource+":"; string(jsonencode(detail.config,PrettyPrint=true))];
         lines = splitlines(strjoin(lines,newline));
     end
@@ -509,6 +535,10 @@ start(poller);
         a = td3DataAdapter("detail",root,string(compareA.Value));
         b = td3DataAdapter("detail",root,string(compareB.Value));
         lines = ["A: "+string(compareA.Value); "B: "+string(compareB.Value)]; differenceRows = cell(0,3);
+        benchmarkA = td3DataAdapter("benchmark",root,string(compareA.Value));
+        benchmarkB = td3DataAdapter("benchmark",root,string(compareB.Value));
+        if numel(benchmarkB)>3, benchmarkB = benchmarkB(4:end); end % Target and baseline were already shown for A.
+        lines = [lines; benchmarkA; "Run B frozen benchmark:"; benchmarkB];
         if strcmp(compareA.Value,compareB.Value), lines(end+1) = "[i] Select two different runs for a comparison."; end
         [pa,ta] = leaves(a.config,""); [pb,tb] = leaves(b.config,""); differences = 0;
         for leaf = union(pa,pb,'stable').' % Leaf settings, so one changed option is one line.
@@ -545,6 +575,7 @@ start(poller);
             "Trace every "+draft.traceEvery+" episodes | monitor: "+valueText(draft.monitor); ...
             "TD3 option overrides: "+valueText(draft.overrides); ...
             "TD3 reward overrides: "+valueText(draft.rewardOverrides); ...
+            "TD3 variant: "+td3DataAdapter("variant",root,draft); ...
             "Checkpoint source: "+string(draft.resumeFrom); ...
             "Recorded approval note: "+string(draft.approvalNote); ...
             "Start checks preflight, then launches a background MATLAB worker."];
@@ -618,7 +649,11 @@ start(poller);
         state = strings(1,4);
         for j = 1:4
             state(j) = "W"+j+" pending";
-            if j<=frame.completed, state(j) = "W"+j+" done"; elseif j==frame.active, state(j) = "W"+j+" active"; end
+            if j<frame.startWaypoint, state(j) = "W"+j+" skipped";
+            elseif j<frame.startWaypoint+frame.completed, state(j) = "W"+j+" done";
+            elseif j==frame.active
+                state(j) = "W"+j+" active";
+            end
         end
         frameText.Value = {char(compose('Step %d/%d | simulated time %.2f s | %s',index,replay.n,frame.time,replay.caseId)); ...
             char(strjoin(state,", ")); ...
@@ -626,6 +661,7 @@ start(poller);
             char("Reward target waypoint: "+numbers(frame.rewardTarget)+" | recorded error: "+numbers(frame.recordedErrorM)+" m"); ...
             char("Applied increments (rad): "+numbers(frame.increment)); ...
             char("Reward: "+numbers(frame.reward)+" | outcome: "+frame.outcome+reasonText(frame.reason)); ...
+            char("Reset pose: "+replay.resetSource); ...
             'Requested training actions already include MATLAB clipping; pre-clip exploration noise is unavailable.'};
         if ~isempty(cursor) && isvalid(cursor), cursor.Value = index; end
     end
@@ -689,7 +725,7 @@ start(poller);
     end
     function resizeApp(varargin)
         wide = fig.Position(3)>=1450;
-        side = 420; unitsWidth = 120; if wide, side = 620; unitsWidth = 170; end
+        side = 420; unitsWidth = 190; if wide, side = 620; unitsWidth = 220; end
         settingsTable.ColumnWidth = {210,220,'1x',unitsWidth};
         for grid = [cg tg og], grid.ColumnWidth = {'1.84x',side}; end
         if wide
@@ -751,6 +787,17 @@ end
 function text = valueText(value)
 if ischar(value) || (isstring(value) && isscalar(value)), text = string(value);
 else, text = string(jsonencode(value)); end
+end
+
+function yes = isNoiseSetting(id)
+yes = ismember(id,["explorationNoise","smoothingNoise","explorationFloor","smoothingFloor","smoothingLimit"]);
+end
+
+function units = noiseUnits(spec)
+units = "rad";
+if isfield(spec,'variant') && isfield(spec.variant,'actionScale') && spec.variant.actionScale
+    units = "agent x 0.01 rad";
+end
 end
 
 function text = numbers(value)

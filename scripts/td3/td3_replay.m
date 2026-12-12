@@ -11,8 +11,12 @@ root = string(fileparts(fileparts(fileparts(mfilename('fullpath')))));
 addpath(fullfile(root,'config')); addpath(genpath(fullfile(root,'src')));
 addpath(fullfile(root,'scripts','visualization')); addpath(fullfile(root,'scripts','td3','gui'));
 [episode,cfg,label] = readEpisode(source,which);
+label = label+" | starts at W"+episode.startWaypoint;
 model = pandaModel(cfg); visual = pandaVisualModel(model);
 episode.initialPosition = pandaPose(model,episode.q0);
+% Shared episodeFrame expects absolute completed targets; preserve the recorded episode count separately.
+displayEpisode = episode;
+displayEpisode.trace.Completed = episode.trace.Completed+episode.startWaypoint-1;
 n = height(episode.trace); position = 0; closed = false;
 ownedFigure = []; playback = []; scrub = []; caption = []; playButton = []; status = [];
 playClock = []; playFrom = 0;
@@ -73,12 +77,20 @@ for k = 1:numel(labels)
 end
 initialLimits = [ax.XLim; ax.YLim; ax.ZLim];
 replay = struct('n',n,'render',@renderFrame,'frame',@getFrame,'trace',episode.trace, ...
-    'caseId',episode.caseId,'label',label,'close',@closeReplay,'figure',ownedFigure,'dt',cfg.dt,'holdSteps',cfg.holdSteps,'camera',@setCamera);
+    'caseId',episode.caseId,'label',label,'startWaypoint',episode.startWaypoint,'resetSource',episode.resetSource, ...
+    'close',@closeReplay,'figure',ownedFigure,'dt',cfg.dt,'holdSteps',cfg.holdSteps,'camera',@setCamera);
 renderFrame(0);
 
     function frame = getFrame(index)
         % Shared episodeFrame determines the accepted pose and active target after a switch.
-        frame = episodeFrame(episode,index,cfg);
+        frame = episodeFrame(displayEpisode,index,cfg);
+        frame.startWaypoint = episode.startWaypoint;
+        if index==0
+            frame.active = episode.startWaypoint;
+            frame.distance = norm(frame.position-episode.targets(:,frame.active));
+        else
+            frame.completed = episode.trace.Completed(index);
+        end
         frame.rewardTarget = []; frame.recordedErrorM = []; frame.increment = [];
         frame.requested = []; frame.clipped = []; frame.reason = "";
         if index>0
@@ -102,8 +114,11 @@ renderFrame(0);
         colors = repmat([0.68 0.71 0.75],size(targets,2),1);
         for j = 1:numel(labels)
             state = " pending";   % Short text states, readable without colour.
-            if j<=frame.completed, state = " done"; colors(j,:) = [0.16 0.60 0.36];
-            elseif j==frame.active, state = " active"; colors(j,:) = [0.10 0.43 0.76]; end
+            if j<episode.startWaypoint, state = " skipped";
+            elseif j<episode.startWaypoint+frame.completed, state = " done"; colors(j,:) = [0.16 0.60 0.36];
+            elseif j==frame.active
+                state = " active"; colors(j,:) = [0.10 0.43 0.76];
+            end
             labels(j).String = "W"+j+state;
         end
         markers.CData = colors;
@@ -153,6 +168,7 @@ end
 function [episode,cfg,label] = readEpisode(source,which)
 assert(isfolder(source),'td3:ReplaySource','Saved replay source folder is missing.');
 training = isfile(fullfile(source,'run.json'));
+startWaypoint = 1;
 if training
     info = jsondecode(fileread(fullfile(source,'run.json')));
     assert(strcmp(info.schema,'td3-run/1'),'td3:ReplaySchema','Unsupported training schema.');
@@ -165,6 +181,13 @@ if training
     geometry = jsondecode(fileread(fullfile(source,'cases.json')));
     cases = geometry.("stage"+index.Stage(row));
     traceFile = fullfile(source,index.File(row));
+    rows = readtable(fullfile(source,'episodes.csv'),TextType="string");
+    if ismember('StartWaypoint',rows.Properties.VariableNames)
+        selected = find(rows.Episode==which,1);
+        assert(~isempty(selected),'td3:ReplayMissing','Saved episode has no telemetry row.');
+        startWaypoint = rows.StartWaypoint(selected);
+        validateattributes(startWaypoint,{'numeric'},{'scalar','integer','>=',1,'<=',4});
+    end
     label = "Noisy training trace (request already clipped by MATLAB)";
 else
     info = jsondecode(fileread(fullfile(source,'eval.json')));
@@ -214,5 +237,20 @@ required = ["Step","ActiveWaypoint","ErrorM","Reward","Done","Dwell","Completed"
     compose("Q%d",1:7),compose("Increment%d",1:7),compose("Requested%d",1:7),compose("Clipped%d",1:7)];
 assert(all(ismember(required,string(trace.Properties.VariableNames))),'td3:ReplayTrace','Saved trace is missing required columns.');
 assert(height(trace)>0 && all(isfinite(trace{:,required}),'all'),'td3:ReplayTrace','Trace is empty or incomplete.');
-episode = struct('trace',trace,'caseId',caseId,'q0',c.q0(:),'targets',targets,'outcome',outcome);
+q0 = c.q0(:);
+resetSource = "Saved case q0";
+if startWaypoint>1
+    if isfield(c,'witness')
+        witness = c.witness;
+        if size(witness,1)~=7, witness = witness.'; end
+        assert(size(witness,1)==7 && size(witness,2)>=startWaypoint,'td3:ReplayGeometry','Invalid saved witness.');
+        q0 = witness(:,startWaypoint); resetSource = "Saved case witness";
+    else
+        % cases.json currently omits witness poses; Increment is the accepted movement (zero on rejection).
+        q0 = trace{1,compose("Q%d",1:7)}'-trace{1,compose("Increment%d",1:7)}';
+        resetSource = "Reconstructed from first recorded pose minus applied increment (CSV precision)";
+    end
+end
+episode = struct('trace',trace,'caseId',caseId,'q0',q0,'targets',targets,'outcome',outcome, ...
+    'startWaypoint',startWaypoint,'resetSource',resetSource);
 end
