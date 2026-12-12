@@ -1,0 +1,25 @@
+Counterexample (run 3 ckpt-0160083 actions, reversed actions all zero), mean |a| 0.0090 rad:
+  old scoring: CosReverse 0.000, ReverseNonPositive 10/10  -> (b) would pass
+  new scoring: CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 10/10 -> (b) fails
+Reversed actions 1e-5 rad  : CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 10/10 -> (b) fails
+Reversed actions 9.9e-4 rad: CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 10/10 -> (b) fails
+Reversed actions NaN       : CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 10/10 -> (b) fails
+Reversed actions Inf       : CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 10/10 -> (b) fails
+Five reversed, five zero: old -0.500 10/10; new CosReverse 0.000, ReverseNonPositive 5/10, ReverseInvalid 5/10 -> (b) fails
+True reversal R = -A: CosReverse -1.000, ReverseNonPositive 10/10, ReverseInvalid 0 -> (b) passes
+Ignores the target R = A: CosReverse 1.000, ReverseNonPositive 0/10, ReverseInvalid 0 -> (b) fails
+Exactly at the floor (|a| = 0.001 rad): CosReverse -1.000, ReverseNonPositive 10/10, ReverseInvalid 0
+                 Run                   Checkpoint      MeanAbsAction    CosDownhill    DownhillPositive    CosReverse    ReverseNonPositive    ReverseInvalid
+    _____________________________    ______________    _____________    ___________    ________________    __________    __________________    ______________
+
+    "td3-dev-20261212-100303-651"    "ckpt-0060000"      0.0094572        0.031386            6                   1              0                   0       
+    "td3-dev-20261212-100303-651"    "ckpt-0150000"      0.0088957        0.058573            5             0.77546              0                   0       
+    "td3-dev-20261212-100303-651"    "ckpt-0160083"      0.0089713         0.10742            5             0.84472              0                   0       
+    "fresh default"                  "fresh"             0.0026593       -0.097624            5             0.99922              0                   0       
+    "fresh run 4 variant"            "fresh"             0.0013156        -0.03202            4              0.8421              0                   3       
+
+max |new-old| over the columns of 660497e (CosReverse and ReverseNonPositive included): 0.0483
+checkcode src/td3/td3ReversalScore.m: 0
+checkcode scripts/td3/td3_actor_probe.m: 0
+checkcode tests/td3/checkTD3ReversalFloor.m: 0
+F1_CHECK_PASS

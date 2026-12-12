@@ -400,28 +400,51 @@ Evidence for this section is in `docs/td3/evidence/run4-prereg/`:
 - `td3_run3_launch.m` now compares against run 2's revalidated spec, because specs carry a `variant` field. Run 3's behaviour does not change.
 - No reward weight, safety check, seed or shared file changes. No safety check is changed or proposed.
 
-**Target-reading probe.** `td3_actor_probe` gains three columns, on the same 10 seed-201 start observations, frozen and noise-free:
-- `CosReverse`: the mean cosine between a(s) and a(s with the target error, obs 8–10, negated);
-- `ReverseNonPositive`: how many of the 10 have that cosine ≤ 0;
-- `DownhillPositive`: how many have `CosDownhill` > 0.
+**Target-reading probe.** `td3_actor_probe` gains four columns, on the same 10 seed-201 start observations, frozen and noise-free:
+- `CosReverse`: the mean over the 10 pairs of the cosine between a(s) and a(s with the target error, obs 8–10, negated);
+- `ReverseNonPositive`: how many of the 10 pairs are valid and have that cosine ≤ 0;
+- `DownhillPositive`: how many have `CosDownhill` > 0;
+- `ReverseInvalid`: how many of the 10 pairs are invalid.
 
-Under a variant the actor sees `td3Observe(obs)` and its output is converted to rad, so every column stays in rad. The old columns are unchanged: at run 3's `ckpt-0150000` they match the earlier probe to 4e-14.
+**Validity rule for reversal pairs** (added after Nyx's run 4 preflight finding F1, before launch; `src/td3/td3ReversalScore.m`).
+- **Why:** stopping is not reversing. At 660497e an actor that moved on the 10 start observations but output zero on every reversed one scored `CosReverse` 0 and 10/10, and could read "fixed".
+- **What makes a pair valid:** both a(s) and a(reversed s) are finite, and each has mean |a| over the 7 joints of at least **0.001 rad**, the §7 activity floor.
+- **How an invalid pair is scored:**
+  - it scores cosine **+1**, the "ignores the target" value, so it can only raise the mean, never lower it;
+  - it never counts towards `ReverseNonPositive`;
+  - the denominator stays 10, and `ReverseInvalid` reports how many pairs were invalid.
+- **Downhill needs no floor:** a zero action already scores `CosDownhill` 0, which does not count as > 0 and cannot lift the mean towards 0.3.
+- **Proof on the zero-action counterexample** (`tests/td3/checkTD3ReversalFloor.m`, log `f1-reversal-floor-check.log`):
+  - run 3's `ckpt-0160083` actions on the originals with zero reversed actions: the old scoring gives 0.000 and 10/10, so (b) passes; the new scoring gives +1.000, 0/10 and 10 invalid, so (b) fails;
+  - reversed actions of 1e-5 rad, 9.9e-4 rad, NaN or Inf fail the same way;
+  - five true reversals plus five stops: the old scoring gives −0.50 and 10/10 (pass); the new gives 0.00, 5/10 and 5 invalid (fail);
+  - controls behave as expected: R = −A passes with −1 and 10/10; R = A fails with +1 and 0/10; a reversal of exactly 0.001 rad counts as valid.
+
+Under a variant the actor sees `td3Observe(obs)` and its output is converted to rad, so every column stays in rad. At run 3's `ckpt-0150000` the old columns match the earlier probe to 4e-14. With the validity rule:
+- every run 3 baseline pair and every fresh-default pair is valid, so their numbers are unchanged;
+- the untrained run 4 agent has 3 of 10 pairs below the floor, which moves its `CosReverse` from 0.79 to 0.84.
 
 **Baseline** (`run3-target-reading-baseline.csv`, `fresh-target-reading.csv`):
 
-| Agent | Actor norm | Mean \|a\| (rad) | Spread (rad) | CosDownhill | Downhill > 0 | CosReverse | Reverse ≤ 0 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Fresh default (±0.01 rad) | 13.34 | 0.0027 | 1.1e-4 | −0.10 | 5/10 | 1.00 | 0/10 |
-| Fresh run 4 agent | 13.34 | 0.0013 | 4.9e-4 | −0.03 | 4/10 | 0.79 | 0/10 |
-| Run 3 `ckpt-0060000` | 22.10 | 0.0095 | 4.2e-6 | 0.03 | 6/10 | 1.00 | 0/10 |
-| Run 3 `ckpt-0150000` | 32.14 | 0.0089 | 0.0022 | 0.06 | 5/10 | 0.78 | 0/10 |
-| Run 3 `ckpt-0160083` | 33.31 | 0.0090 | 0.0022 | 0.11 | 5/10 | 0.84 | 0/10 |
+| Agent | Actor norm | Mean \|a\| (rad) | Spread (rad) | CosDownhill | Downhill > 0 | CosReverse | Reverse ≤ 0 | Invalid pairs |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fresh default (±0.01 rad) | 13.34 | 0.0027 | 1.1e-4 | −0.10 | 5/10 | 1.00 | 0/10 | 0 |
+| Fresh run 4 agent | 13.34 | 0.0013 | 4.9e-4 | −0.03 | 4/10 | 0.84 | 0/10 | 3 |
+| Run 3 `ckpt-0060000` | 22.10 | 0.0095 | 4.2e-6 | 0.03 | 6/10 | 1.00 | 0/10 | 0 |
+| Run 3 `ckpt-0150000` | 32.14 | 0.0089 | 0.0022 | 0.06 | 5/10 | 0.78 | 0/10 | 0 |
+| Run 3 `ckpt-0160083` | 33.31 | 0.0090 | 0.0022 | 0.11 | 5/10 | 0.84 | 0/10 | 0 |
 
 **Pre-registered reading** (run 4 against run 3)
 1. **Target-reading checks** at `ckpt-0060000`, `ckpt-0150000` and `ckpt-0300000` (the three stage ends), with `td3_actor_probe`:
    - (a) **Activity, as in §7:** actor norm above 1, greedy mean |a| at least 0.001 rad, and spread at least 1e-4 rad.
-   - (b) **Reversal:** mean `CosReverse` ≤ 0, and `ReverseNonPositive` at least 8/10. A policy that reads the target turns its move round when the error is reversed (−1 if it reads nothing else); one that ignores the target keeps its move (+1). Run 3: 0.84 and 0/10.
-   - (c) **Downhill:** mean `CosDownhill` at least 0.3, and `DownhillPositive` at least 8/10. "> 0" alone would not separate run 4 from run 3, which already had 0.11 and 5/10. For directions with no relation to the target, the mean cosine over 10 cases in 7 joints has a standard error of about 0.12 (1/√7/√10). So 0.3 is about 2.5 standard errors above chance, and 8/10 positive has p ≈ 0.055 under chance.
+   - (b) **Reversal:** mean `CosReverse` ≤ 0, and `ReverseNonPositive` at least 8/10, both under the validity rule above (an invalid pair scores +1 and is not counted as ≤ 0). A policy that reads the target turns its move round when the error is reversed (−1 if it reads nothing else); one that ignores the target keeps its move (+1); one that stops on the reversed observation is invalid. Run 3: 0.84, 0/10, no invalid pairs.
+   - (c) **Downhill:** mean `CosDownhill` at least 0.3, and `DownhillPositive` at least 8/10. "> 0" alone would not separate run 4 from run 3, which already had 0.11 and 5/10.
+
+   **These thresholds are pre-registered diagnostic heuristics, not calibrated significance tests.** Two illustrative null calculations, valid only under assumptions that are not established for 10 fixed robot observations and one shared deterministic policy:
+   - if the 10 action directions were independent and isotropic in 7 joints, the mean cosine would have a standard error of about 0.12 (1/√7/√10), putting 0.3 about 2.5 standard errors above 0;
+   - if the 10 signs were independent fair coin flips, 8 or more positive would have probability 0.0547.
+
+   So the checks support at most a bounded claim about target sensitivity on these 10 tuning cases, including the synthetic error reversals. **The task evidence is the full-route rollouts in point 2.**
 
    Verdict per checkpoint:
    - **Fixed:** (a), (b) and (c) all pass.

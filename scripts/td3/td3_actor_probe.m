@@ -16,9 +16,12 @@ function T = td3_actor_probe(runDir,checkpointIds,options)
 %   Q0                     mean Q1(s, a = 0)
 % Target-reading checks (TUNING §9), same observations, greedy actor:
 %   CosReverse             mean cosine between a(s) and a(s with the target error, obs 8:10, negated);
-%                          a policy that reads the target turns round, so this is <= 0
-%   ReverseNonPositive     how many of the 10 observations have that cosine <= 0
+%                          a policy that reads the target turns round, so this is <= 0. Scored by
+%                          td3ReversalScore: a pair where either action is non-finite or has mean
+%                          |a| < 0.001 rad is invalid and scores +1 (stopping is not reversing)
+%   ReverseNonPositive     how many of the 10 observations have a valid pair with that cosine <= 0
 %   DownhillPositive       how many of the 10 have CosDownhill > 0
+%   ReverseInvalid         how many of the 10 pairs are invalid
 % Under a TD3 variant (run.json spec.variant, td3Variant) the actor sees td3Observe(obs) and its output
 % is converted to rad, so every column stays in rad. Options.Variant sets it for runDir = "fresh".
 arguments
@@ -65,10 +68,10 @@ for k = 1:numel(seen), flipped{k}(8:10) = -seen{k}(8:10); end
 rows = cell(numel(ids),1);
 for i = 1:numel(ids)
     agent = agents{i}; actor = getActor(agent); critics = getCritic(agent); o = agent.AgentOptions;
-    A = zeros(7,numel(obs)); cosA = zeros(1,numel(obs)); slope = cosA; q0 = cosA; cosR = cosA;
+    A = zeros(7,numel(obs)); R = A; cosA = zeros(1,numel(obs)); slope = cosA; q0 = cosA;
     for k = 1:numel(obs)
         A(:,k) = act(actor,seen{k},unit); cosA(k) = cosine(A(:,k),down{k});   % rad
-        cosR(k) = cosine(A(:,k),act(actor,flipped{k},unit));
+        R(:,k) = act(actor,flipped{k},unit);
         g = zeros(7,1);
         for j = 1:7   % +-0.005 rad, given to the critic in agent units; g in Q per rad
             e = zeros(7,1); e(j) = 0.005; e = e./unit;
@@ -76,13 +79,14 @@ for i = 1:numel(ids)
         end
         slope(k) = 0.01*norm(g); q0(k) = double(getValue(critics(1),seen(k),{zeros(7,1)}));
     end
+    [cosR,reverseOk,reverseBad] = td3ReversalScore(A,R);
     rows{i} = {run,ids(i),norms(actor),norms(critics),o.ActorOptimizerOptions(1).L2RegularizationFactor, ...
         o.CriticOptimizerOptions(1).L2RegularizationFactor,mean(abs(A),"all"),mean(std(A,0,2)), ...
-        mean(cosA),mean(slope),mean(q0),mean(cosR),sum(cosR<=0),sum(cosA>0)};
+        mean(cosA),mean(slope),mean(q0),cosR,reverseOk,sum(cosA>0),reverseBad};
 end
 T = cell2table(vertcat(rows{:}),VariableNames=["Run","Checkpoint","ActorNorm","CriticNorm","ActorL2", ...
     "CriticL2","MeanAbsAction","ActionSpread","CosDownhill","CriticSlope","Q0","CosReverse", ...
-    "ReverseNonPositive","DownhillPositive"]);
+    "ReverseNonPositive","DownhillPositive","ReverseInvalid"]);
 end
 
 function n = norms(x)
