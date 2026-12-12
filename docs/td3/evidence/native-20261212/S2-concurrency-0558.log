@@ -1,0 +1,6 @@
+﻿Observed: 2026-12-12T05:58:37.1513930+02:00
+S2 launched at 05:57:17 with no MATLAB process present. Its first worker is output/td3-smoke-20261212-055754-508 (launcher 58032, compute 73196).
+Independent MATLAB -batch run('check3.m') launcher PID 24708 appeared at 05:57:59. A separate td3-dev-20261212-055814-020 worker (launcher 69896, compute 93652) appeared at 05:58:14. They are not launched by this test coordinator; no action was taken on them.
+Timings overlap external native work after S2 began; no isolated timing claim. No additional MATLAB command will be started by this job while S2 runs.
+
+Correction after final PASS report: td3-smoke-20261212-055754-508 was the continuation; stopped parent was td3-smoke-20261212-055723-170. The independent check3/dev process observation is unchanged.
