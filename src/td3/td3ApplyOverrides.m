@@ -3,7 +3,8 @@ function out = td3ApplyOverrides(agent,overrides,fromDefaults)
 % fromDefaults = true (warm-start): every allowed key not in overrides goes back to its R2026a
 % default (rlTD3AgentOptions), so a removed override does not stay active. Keys already at their
 % target value are left untouched.
-% Units: noise standard deviations and limits are in rad (the action unit).
+% Units: noise standard deviations and limits are in the agent's action unit: rad, or 0.01 rad per unit
+% under spec.variant.actionScale (run 4), where run.json records the rad values (variant.noiseRad).
 arguments
     agent = []
     overrides (1,1) struct = struct()

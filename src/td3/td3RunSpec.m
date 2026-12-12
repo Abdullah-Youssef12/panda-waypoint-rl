@@ -2,6 +2,7 @@ function spec = td3RunSpec(mode,options)
 % Build and validate one TD3 development run specification (see docs/td3/CONTRACT.md).
 % overrides are TD3-only agent options. rewardOverrides change reward weights for this TD3 run only
 % (projectConfig, the env code and SAC are untouched); task and seeds stay in projectConfig.
+% variant: TD3-only training wrappers (td3Variant, run 4); struct() keeps runs 1-3 exactly as they were.
 arguments
     mode (1,1) string {mustBeMember(mode,["smoke","dev"])}
     options.name (1,1) string = "baseline-defaults"
@@ -11,6 +12,7 @@ arguments
     options.monitor (1,1) logical = false
     options.overrides (1,1) struct = struct()
     options.rewardOverrides (1,1) struct = struct()
+    options.variant (1,1) struct = struct()
     options.approvalNote (1,1) string = ""
     options.resumeFrom (1,1) string = ""
 end
@@ -18,7 +20,7 @@ smoke = mode=="smoke";
 spec = struct("schema","td3-spec/1","mode",mode,"name",options.name, ...
     "budget",pick(options.budget,600,300000),"checkpointEvery",pick(options.checkpointEvery,200,10000), ...
     "traceEvery",pick(options.traceEvery,1,20),"monitor",options.monitor, ...
-    "overrides",options.overrides,"rewardOverrides",options.rewardOverrides, ...
+    "overrides",options.overrides,"rewardOverrides",options.rewardOverrides,"variant",options.variant, ...
     "approvalNote",options.approvalNote,"resumeFrom",options.resumeFrom);
 
 %% Validate with readable messages
@@ -44,9 +46,10 @@ for k = 1:numel(rewardKeys)
     validateattributes(spec.rewardOverrides.(rewardKeys{k}),{'double'},{'scalar','finite','nonnegative'}, ...
         "td3RunSpec","rewardOverrides."+rewardKeys{k})
 end
-if ~isempty(given) || ~isempty(rewardKeys)
+td3Variant(spec.variant);   % unknown fields or bad values fail here
+if ~isempty(given) || ~isempty(rewardKeys) || ~isempty(fieldnames(spec.variant))
     assert(spec.name~="baseline-defaults","td3:spec", ...
-        "A run with overrides or reward overrides is a named variant: choose a name other than baseline-defaults")
+        "A run with overrides, reward overrides or a variant is a named variant: choose a name other than baseline-defaults")
     assert(strlength(strtrim(spec.approvalNote))>0,"td3:spec", ...
         "Overrides need approvalNote saying who approved the change")
 end

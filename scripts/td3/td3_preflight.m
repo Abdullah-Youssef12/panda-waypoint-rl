@@ -35,6 +35,12 @@ for key = string(fieldnames(spec.rewardOverrides)).'
     rewardText = rewardText+", "+key+"="+spec.rewardOverrides.(key);
 end
 add("Reward",true,replace(rewardText,"shared cfg.reward, ","TD3-only variant: "),false)
+try
+    [~,variantText] = td3Variant(spec.variant);
+    add("Variant",true,ternary(variantText=="off","off: R2026a TD3 as in runs 1-3","TD3-only: "+variantText),false)
+catch err
+    add("Variant",false,err.message,false)
+end
 if spec.resumeFrom==""
     add("Resume",true,"fresh run",false)
 else

@@ -1,0 +1,67 @@
+RUN D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-163927-758
+input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75
+    0.0100
+
+         explorationStd: 0.0032
+      explorationStdMin: 1.0000e-03
+    explorationStdDecay: 0
+        targetSmoothStd: 0.0045
+     targetSmoothStdMin: 1.0000e-03
+      targetSmoothLimit: 0.0050
+
+  Columns 1 through 10
+
+    {'Episode'}    {'Stage'}    {'StageEpisode'}    {'GlobalStep'}    {'StageStep'}    {'Steps'}    {'CaseId'}    {'Return'}    {'Outcome'}    {'Truncated'}
+
+  Columns 11 through 18
+
+    {'Waypoints'}    {'FinalDwell'}    {'FinalErrorM'}    {'MeanErrorM'}    {'MinErrorM'}    {'SaturationFracti'}    {'MeanAbsIncrement'}    {'SquaredActionCha'}
+
+  Columns 19 through 25
+
+    {'RewardProgress'}    {'RewardHold'}    {'RewardWaypoint'}    {'RewardSuccess'}    {'RewardActionChan'}    {'RewardStepCost'}    {'RewardTimeout'}
+
+  Columns 26 through 29
+
+    {'RewardFailure'}    {'SimulatedSeconds'}    {'WallSeconds'}    {'StartWaypoint'}
+
+    Stage    StartWaypoint    GroupCount    Percent
+    _____    _____________    __________    _______
+
+      1            1              1           25   
+      2            1              1           25   
+      3            4              2           50   
+
+steps 600, episodes 4
+    "input_1"    "fc_1"    "relu_body"    "fc_body"    "body_output"    "output"    "tanh"    "obsScale"
+
+    Controller             Metric                 Mean           SD    
+    __________    _________________________    __________    __________
+
+      "TD3"       "Success"                             0             0
+      "TD3"       "Waypoints"                           0             0
+      "TD3"       "Return"                        -18.956       0.92157
+      "TD3"       "FinalErrorM"                   0.41935      0.031062
+      "TD3"       "MeanErrorM"                    0.26398      0.026684
+      "TD3"       "MaxErrorM"                     0.41935      0.031062
+      "TD3"       "JointLimit"                          0             0
+      "TD3"       "Collision"                           1             0
+      "TD3"       "MeanIncrementRad"            0.0078189    0.00016503
+      "TD3"       "MaxIncrementRad"             0.0099886    3.9731e-06
+      "TD3"       "SquaredActionChangeRad2"    0.00080881    2.3982e-05
+      "TD3"       "SimulatedSeconds"                 3.09       0.22949
+      "TD3"       "WallSeconds"                   0.37435       0.12382
+
+input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75
+                  Run                    Checkpoint      ActorNorm    CriticNorm    ActorL2    CriticL2    MeanAbsAction    ActionSpread    CosDownhill    CriticSlope       Q0        CosReverse    ReverseNonPositive    DownhillPositive
+    _______________________________    ______________    _________    __________    _______    ________    _____________    ____________    ___________    ___________    _________    __________    __________________    ________________
+
+    "td3-smoke-20261212-163927-758"    "ckpt-0000120"     13.339        20.973      0.0001      0.0001       0.0013156       0.00049266      -0.03202        0.13566      -0.019607     0.79382              0                    4        
+    "td3-smoke-20261212-163927-758"    "ckpt-0000300"     13.339        20.973      0.0001      0.0001       0.0013156       0.00049266      -0.03202        0.13566      -0.019607     0.79382              0                    4        
+    "td3-smoke-20261212-163927-758"    "ckpt-0000502"     12.908        19.964      0.0001      0.0001       0.0049792       0.00083482      -0.11969       0.058225       0.016441     0.95295              0                    6        
+    "td3-smoke-20261212-163927-758"    "ckpt-0000600"     12.908        19.964      0.0001      0.0001       0.0049792       0.00083482      -0.11969       0.058225       0.016441     0.95295              0                    6        
+
+
+real	1m58.704s
+user	0m0.015s
+sys	0m0.031s

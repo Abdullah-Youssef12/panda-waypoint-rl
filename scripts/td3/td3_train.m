@@ -2,11 +2,14 @@ function runDir = td3_train(spec,options)
 % Train TD3 through the shared curriculum with telemetry, checkpoints and a safe stop.
 % Same cases, seeds, stage budgets and RNG order as train_agent("td3",...): see docs/td3/CONTRACT.md.
 % Development only: assessed training stays with train_agent and its cfg.approved gate.
+% spec.variant (td3Variant) adds TD3-only wrappers here and nowhere else: action units, input scale,
+% the stage-1 case pool, shorter episodes and the time-input floor. Off (struct()), runs 1-3 are unchanged.
 arguments
     spec (1,1) struct
     options.RunFolder (1,1) string = ""
 end
 spec = td3Revalidate(spec);
+variant = td3Variant(spec.variant);
 cfg = projectConfig;
 sharedReward = cfg.reward;
 for key = string(fieldnames(spec.rewardOverrides)).'
@@ -61,6 +64,8 @@ limits(end) = spec.budget;
 stageSteps = diff([0,limits]);
 assert(numel(stageSteps)==3 && all(stageSteps>0),"Invalid stage allocation")
 model = pandaModel(cfg);
+unit = 1;   % rad per agent action unit
+if variant.actionScale, unit = cfg.maxIncrement; end
 prior = rng;
 restoreRng = onCleanup(@()rng(prior));
 rng(cfg.agentSeed,"twister")
@@ -75,6 +80,7 @@ learnBuf = zeros(0,6);              % per learn call: critic1 critic2 actor |TD|
 stopRequested = false; stopReason = "";
 rows = zeros(cfg.maxSteps,traceWidth); reasons = strings(cfg.maxSteps,1); epStep = 0;
 caseId = ""; recentRows = zeros(0,8);  % Steps Return Success Waypoints Timeout Joint Coll Trunc
+startWaypoint = 1;
 startedText = nowText(); clockStart = tic; trainSeconds = 0; trainStart = tic; recentWall = zeros(0,2);
 lastCheckpoint = []; checkpointsDone = 0;
 cases = []; counting = false;
@@ -85,7 +91,7 @@ episodeHeader = ["Episode","Stage","StageEpisode","GlobalStep","StageStep","Step
     "Return","Outcome","Truncated","Waypoints","FinalDwell","FinalErrorM","MeanErrorM","MinErrorM", ...
     "SaturationFraction","MeanAbsIncrementRad","SquaredActionChangeRad2","RewardProgress", ...
     "RewardHold","RewardWaypoint","RewardSuccess","RewardActionChange","RewardStepCost", ...
-    "RewardTimeout","RewardFailure","SimulatedSeconds","WallSeconds"];
+    "RewardTimeout","RewardFailure","SimulatedSeconds","WallSeconds","StartWaypoint"];
 learningHeader = ["Episode","GlobalStep","LearnCalls","LearnCallsTotal","CriticGradientStepsTotal", ...
     "ActorGradientStepsTotal","CriticLoss1","CriticLoss2","ActorLoss","MeanAbsTDError","MeanTDTarget"];
 traceNames = ["Step","ActiveWaypoint","ErrorM","Reward","Done","Dwell",compose("Increment%d",1:7), ...
@@ -144,15 +150,24 @@ try
         if stage<startStage
             continue
         end
-        cases =td3Cases(model,cfg,cfg.trainSeeds(stage),1+49*(stage>1),stage);   % cached sampleCases
+        if stage==1 && variant.stage1Pool>0
+            % A new stage-1 route every episode: N cases of the training seed with the stage-1
+            % geometry. sampleCases' stage 2 uses the same ranges without stage 1's one-case repeat.
+            assert(isequal(cfg.segmentRange(1,:),cfg.segmentRange(2,:)),"td3:variant", ...
+                "Stage 1 and 2 geometry differ; the stage-1 pool needs them equal")
+            cases = td3Cases(model,cfg,cfg.trainSeeds(1),variant.stage1Pool,2);
+        else
+            cases =td3Cases(model,cfg,cfg.trainSeeds(stage),1+49*(stage>1),stage);   % cached sampleCases
+        end
         allCases.("stage"+stage) = arrayfun(@(c) struct("id",c.id,"q0",c.q0.',"targets",c.targets.'),cases);
         rng(cfg.trainSeeds(stage),"twister")
         counting = false;   % rlFunctionEnv calls reset and step once to validate: not training
+        limit = cfg.maxIncrement./unit;   % 0.01 rad, or 1 agent unit under actionScale
         env = rlFunctionEnv(rlNumericSpec([20 1]), ...
-            rlNumericSpec([7 1],LowerLimit=-cfg.maxIncrement,UpperLimit=cfg.maxIncrement),@step,@reset);
+            rlNumericSpec([7 1],LowerLimit=-limit,UpperLimit=limit),@step,@reset);
         if isempty(agent)
             rng(cfg.agentSeed,"twister")
-            agent = makeTD3(env,cfg);
+            agent = td3MakeAgent(env,cfg,variant,model);   % makeTD3 itself unless inputScale
             keepFullState(agent)
             td3ApplyOverrides(agent,spec.overrides);
             td3Opts = td3OptionStruct(agent.AgentOptions);
@@ -239,14 +254,29 @@ end
             end
             justResumed = false;   % the env's validation reset (counting false) must not clear it
         end
-        [obs,state] = taskReset(model,cases(randi(numel(cases))),cfg);
+        c = cases(randi(numel(cases)));
+        [obs,state] = taskReset(model,c,cfg);
+        startWaypoint = 1;
+        if any(variant.shortEpisodes>0)   % one extra draw per episode, only under this variant
+            u = rand;
+            if u<variant.shortEpisodes(1)
+                startWaypoint = 4;
+            elseif u<sum(variant.shortEpisodes)
+                startWaypoint = 3;
+            end
+            if startWaypoint>1
+                [obs,state] = td3StartAt(state,c,startWaypoint,model,cfg);
+            end
+        end
+        obs = td3Observe(obs,variant);
         caseId = string(state.caseId);
         epStep = 0;
     end
 
     function [obs,reward,done,state] = step(action,state)
         old = state;
-        [obs,reward,done,state] = taskStep(action,state,model,cfg);
+        [obs,reward,done,state] = taskStep(unit.*action,state,model,cfg);   % rad
+        obs = td3Observe(obs,variant);
         if ~counting
             return
         end
@@ -293,7 +323,7 @@ end
             sum(r(:,4)),outcome,double(truncated),state.completed,state.dwell,state.error, ...
             mean(r(:,3)),min(r(:,3)),mean(abs(inc)>=0.0099,"all"),mean(abs(inc),"all"), ...
             sum(diff([zeros(1,7);inc],1,1).^2,"all")};
-        values = [values, num2cell(sum(r(:,54:61),1)), {n*cfg.dt, toc(clockStart)}];
+        values = [values, num2cell(sum(r(:,54:61),1)), {n*cfg.dt, toc(clockStart), startWaypoint}];
         appendLine(paths.episodes,csvLine(values))
         recentRows(end+1,:) = [n sum(r(:,4)) outcome=="success" state.completed outcome=="timeout" ...
             outcome=="joint_limit" outcome=="self_collision" truncated];
@@ -404,8 +434,26 @@ end
             "resume",resume,"monitor",spec.monitor, ...
             "matlab",version,"computer",computer,"processor",getenv("PROCESSOR_IDENTIFIER"), ...
             "cores",feature("numcores"),"sharedSource",sharedSourceFingerprint, ...
-            "source",source,"caseDigest",caseDigest);
+            "source",source,"caseDigest",caseDigest,"variant",variantRecord());
         writeJson(fullfile(runDir,"run.json"),o)
+    end
+
+    function r = variantRecord
+        % The resolved variant, its observation scale and the agent's noise in rad (TUNING §9).
+        [~,summary] = td3Variant(variant);
+        r = struct("settings",variant,"summary",summary,"actionUnitRad",unit(1), ...
+            "observationScale",[],"noiseRad",[]);
+        if variant.inputScale
+            [s,names,why] = td3ObservationScale(model,cfg);
+            r.observationScale = struct("input",cellstr(names),"scale",num2cell(s),"reason",cellstr(why));
+        end
+        if ~isempty(agent)
+            x = agent.AgentOptions.ExplorationModel; t = agent.AgentOptions.TargetPolicySmoothModel;
+            r.noiseRad = struct("explorationStd",unit(1)*x.StandardDeviation, ...
+                "explorationStdMin",unit(1)*x.StandardDeviationMin,"explorationStdDecay",x.StandardDeviationDecayRate, ...
+                "targetSmoothStd",unit(1)*t.StandardDeviation,"targetSmoothStdMin",unit(1)*t.StandardDeviationMin, ...
+                "targetSmoothLimit",unit(1)*t.UpperLimit);
+        end
     end
 
     function t = trainingSeconds

@@ -1,0 +1,19 @@
+function [scale,names,reasons] = td3ObservationScale(model,cfg)
+% Fixed per-input scale for the 20 TD3 observations (run 4, docs/td3/TUNING.md §9). The network sees
+% obs./scale. Every constant comes from the observation's definition (taskObservation, pandaModel,
+% projectConfig); none is estimated from data or from seeds 201 or 301.
+jointRange = max(abs([model.lower(:) model.upper(:)]),[],2);   % rad, per joint
+assert(numel(jointRange)==7 && all(jointRange>0),"td3:scale","Expected 7 Panda joint limits")
+step = cfg.maxIncrement(:);
+assert(numel(step)==7 && all(step>0),"td3:scale","Expected 7 joint increment limits")
+scale = [jointRange; 0.1*ones(3,1); 4; 1; 1; step];
+names = [compose("q%d",1:7), "errorX","errorY","errorZ","activeWaypoint","dwellFraction", ...
+    "timeRemaining", compose("previousIncrement%d",1:7)].';
+reasons = [compose("joint %d angle over its largest |limit| in pandaModel (%.4f rad), so it stays in -1..+1",(1:7).',jointRange); ...
+    repmat("target error over 0.1 m: the order of one waypoint segment (0.045-0.105 m in stages 1-2, up to 0.165 m x 1.45 in stage 3)",3,1); ...
+    "active waypoint index over 4, the number of waypoints, so it is 0.25-1"; ...
+    "dwell fraction is already 0-1 (dwell steps over cfg.holdSteps)"; ...
+    "time remaining is already 0-1 (1 - steps/cfg.maxSteps)"; ...
+    compose("previous applied increment of joint %d over cfg.maxIncrement (%.2f rad), so it stays in -1..+1",(1:7).',step)];
+assert(numel(scale)==20 && numel(reasons)==20 && all(isfinite(scale) & scale>0),"td3:scale","Bad scale vector")
+end

@@ -16,7 +16,7 @@ spec = td3RunSpec("dev",name="p3-td3-300k-v2-lr3e-4-actorl2-0",budget=src.budget
     "run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7");
 
 % Everything except the name, the note and the one override must equal run 2's spec.
-a = rmfield(spec,["name","approvalNote"]); b = rmfield(src,["name","approvalNote"]);
+a = rmfield(spec,["name","approvalNote"]); b = rmfield(td3Revalidate(src),["name","approvalNote"]);   % run 2 predates spec.variant
 a.overrides = rmfield(a.overrides,"ActorL2Regularization");
 assert(isequal(a,b),"td3:run3","Run 3 differs from run 2 in more than the actor L2 override")
 assert(~isfield(src.overrides,"ActorL2Regularization") && spec.overrides.ActorL2Regularization==0)

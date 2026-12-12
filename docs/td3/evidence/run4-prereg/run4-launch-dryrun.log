@@ -1,0 +1,83 @@
+RUN 4 SPEC = run 3 (td3-dev-20261212-100303-651) + variant: input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75
+             schema: "td3-spec/1"
+               mode: "dev"
+               name: "p4-td3-300k-v3-bundle5"
+             budget: 300000
+    checkpointEvery: 10000
+         traceEvery: 20
+            monitor: 0
+          overrides: [11 struct]
+    rewardOverrides: [11 struct]
+            variant: [11 struct]
+       approvalNote: "Ahmed approved the section 8 recommendation (15:12, 'Yes, prep run 4') and widened it (15:30, 'yes put all five in run 4 if theyre good to do'), 12 Dec 2026, via Helios; run 4 = run 3 + five TD3-only changes tested as one bundle, pre-registered in TUNING.md section 9"
+         resumeFrom: ""
+
+            ExplorationStd: 0.3000
+         ExplorationStdMin: 0.1000
+       ExplorationStdDecay: 1.0000e-05
+           TargetSmoothStd: 0.2000
+        TargetSmoothStdMin: 0.2000
+         TargetSmoothLimit: 0.5000
+            ActorLearnRate: 3.0000e-04
+           CriticLearnRate: 3.0000e-04
+    ExperienceBufferLength: 1000000
+         NumWarmStartSteps: 2000
+     ActorL2Regularization: 0
+
+    progressPerMetre: 50
+            waypoint: 10
+
+Noise in rad (= run 3): ExplorationStd 0.003  ExplorationStdMin 0.001  TargetSmoothStd 0.002  TargetSmoothStdMin 0.002  TargetSmoothLimit 0.005  
+           Input            Scale                                                               Reason                                                           
+    ____________________    ______    ___________________________________________________________________________________________________________________________
+
+    "q1"                    2.8973    "joint 1 angle over its largest |limit| in pandaModel (2.8973 rad), so it stays in -1..+1"                                 
+    "q2"                    1.7628    "joint 2 angle over its largest |limit| in pandaModel (1.7628 rad), so it stays in -1..+1"                                 
+    "q3"                    2.8973    "joint 3 angle over its largest |limit| in pandaModel (2.8973 rad), so it stays in -1..+1"                                 
+    "q4"                    3.0718    "joint 4 angle over its largest |limit| in pandaModel (3.0718 rad), so it stays in -1..+1"                                 
+    "q5"                    2.8973    "joint 5 angle over its largest |limit| in pandaModel (2.8973 rad), so it stays in -1..+1"                                 
+    "q6"                    3.7525    "joint 6 angle over its largest |limit| in pandaModel (3.7525 rad), so it stays in -1..+1"                                 
+    "q7"                    2.8973    "joint 7 angle over its largest |limit| in pandaModel (2.8973 rad), so it stays in -1..+1"                                 
+    "errorX"                   0.1    "target error over 0.1 m: the order of one waypoint segment (0.045-0.105 m in stages 1-2, up to 0.165 m x 1.45 in stage 3)"
+    "errorY"                   0.1    "target error over 0.1 m: the order of one waypoint segment (0.045-0.105 m in stages 1-2, up to 0.165 m x 1.45 in stage 3)"
+    "errorZ"                   0.1    "target error over 0.1 m: the order of one waypoint segment (0.045-0.105 m in stages 1-2, up to 0.165 m x 1.45 in stage 3)"
+    "activeWaypoint"             4    "active waypoint index over 4, the number of waypoints, so it is 0.25-1"                                                   
+    "dwellFraction"              1    "dwell fraction is already 0-1 (dwell steps over cfg.holdSteps)"                                                           
+    "timeRemaining"              1    "time remaining is already 0-1 (1 - steps/cfg.maxSteps)"                                                                   
+    "previousIncrement1"      0.01    "previous applied increment of joint 1 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement2"      0.01    "previous applied increment of joint 2 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement3"      0.01    "previous applied increment of joint 3 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement4"      0.01    "previous applied increment of joint 4 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement5"      0.01    "previous applied increment of joint 5 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement6"      0.01    "previous applied increment of joint 6 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+    "previousIncrement7"      0.01    "previous applied increment of joint 7 over cfg.maxIncrement (0.01 rad), so it stays in -1..+1"                            
+
+Stage-1 pool: 1000 distinct seed-31 cases (31-001 ... 31-1000), case 1 = run 3's 31-001, 689 s
+Pool target-to-target segment lengths 0.045-0.105 m (stage-1 range 0.045-0.105 m)
+Start at waypoint 3: active 3, error 0.052 m, Waypoints counter 0, time input 1.00
+Start at waypoint 4: active 4, error 0.072 m, Waypoints counter 0, time input 1.00
+Agent: obsScale in actor and both critics; exploration std 0.3 (0.003 rad), smoothing std 0.2 limit 0.5 (0.002, 0.005 rad)
+                 Check                  Status                                                                                                                                                   Detail                                                                                                                                                
+    ________________________________    ______    _____________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________
+
+    "MATLAB"                            "pass"    "Release 2026a"                                                                                                                                                                                                                                                                                      
+    "Reinforcement Learning Toolbox"    "pass"    "installed"                                                                                                                                                                                                                                                                                          
+    "Deep Learning Toolbox"             "pass"    "installed"                                                                                                                                                                                                                                                                                          
+    "Robotics System Toolbox"           "pass"    "installed"                                                                                                                                                                                                                                                                                          
+    "RL licence"                        "pass"    "available"                                                                                                                                                                                                                                                                                          
+    "Spec"                              "pass"    "dev p4-td3-300k-v3-bundle5, 300000 steps"                                                                                                                                                                                                                                                           
+    "Seeds"                             "pass"    "train 31/32/33, agent 401; 301 is not used"                                                                                                                                                                                                                                                         
+    "Overrides"                         "pass"    "11 TD3 option(s), note: Ahmed approved the section 8 recommendation (15:12, 'Yes, prep run 4') and widened it (15:30, 'yes put all five in run 4 if theyre good to do'), 12 Dec 2026, via Helios; run 4 = run 3 + five TD3-only changes tested as one bundle, pre-registered in TUNING.md section 9"
+    "Reward"                            "pass"    "TD3-only variant: progressPerMetre=50, waypoint=10"                                                                                                                                                                                                                                                 
+    "Variant"                           "pass"    "TD3-only: input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75"                                                                                                                                        
+    "Resume"                            "pass"    "fresh run"                                                                                                                                                                                                                                                                                          
+    "Monitor"                           "pass"    "telemetry files only"                                                                                                                                                                                                                                                                               
+    "Files"                             "pass"    "all present"                                                                                                                                                                                                                                                                                        
+    "Output folder"                     "pass"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output"                                                                                                                                                                                    
+    "Free disk"                         "pass"    "439.2 GB free"                                                                                                                                                                                                                                                                                      
+
+DRY RUN: not launched
+
+real	12m5.123s
+user	0m0.000s
+sys	0m0.030s

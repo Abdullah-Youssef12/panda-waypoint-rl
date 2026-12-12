@@ -27,8 +27,15 @@ if rewardChanged
     error("td3:resume","Checkpoint %s was trained with another reward; its buffer would mix two " + ...
         "objectives. Start a fresh run for a reward change",ck.id)
 end
+% A variant change is refused too: the buffer's actions and observations are in the parent's units.
+if ~isfield(ck.spec,"variant"), ck.spec.variant = struct(); end
+if ~isequal(td3Variant(ck.spec.variant),td3Variant(spec.variant))
+    error("td3:resume","Checkpoint %s was trained with another TD3 variant (%s, now %s); its buffer " + ...
+        "holds other action or observation units. Start a fresh run",ck.id, ...
+        variantText(ck.spec.variant),variantText(spec.variant))
+end
 notes = strings(1,0);
-same = all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides"]));
+same =all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides"]));
 if ~same, notes(end+1) = "mode, budget or overrides differ from "+ck.runId; end
 if ~hasConfig
     notes(end+1) = "the checkpoint does not record its config (made before 12 Dec 2026); its reward " + ...
@@ -46,6 +53,10 @@ sameCode = isfield(ck,"td3Digest") && string(ck.td3Digest)==string(td3Digest);
 if ~boundary, notes(end+1) = "mid-stage or stop checkpoint: train() restarts inside stage "+ck.stage; end
 if ~sameCode, notes(end+1) = "the TD3 code differs from the checkpoint's (or was not recorded)"; end
 kind = ternary(boundary && sameCode,"resume","continue-nonexact");
+end
+
+function t = variantText(v)
+[~,t] = td3Variant(v);
 end
 
 function out = ternary(c,a,b)

@@ -306,3 +306,142 @@ Notes on the table:
 - **Labelling:** this is TD3-only. The environment's observations, the reward and SAC stay as they are. It needs a TD3 network builder under `src/td3/` instead of the shared `makeTD3`, so the "same interface and hidden width as SAC" line in `makeTD3` stays true only for the hidden width. §7 listed this change as not chosen for that reason; Ahmed should confirm.
 - **What it does not address:** the stage-1 single case still rewards one memorised motion. If normalisation does not make the actor follow the target, the next lever is the curriculum. That is env/curriculum, shared with SAC, and Ahmed's call.
 - **No safety check is changed or proposed.**
+
+## 9. Run 4: five TD3-only changes tested as one bundle (written 12 Dec 2026, about 16:30; before any run 4; pre-registered)
+
+**Approval.** Ahmed approved the §8 recommendation at 15:12 ("Yes, prep run 4") and widened it at 15:30: "yes put all five in run 4 if theyre good to do" (both via Helios). All five are in run 4; none was left out (see "Checked and not changed" below).
+
+**Run 4 tests the five changes as one bundle.** They change together, against run 3, in one run. A better or worse result belongs to the bundle; it does not say which change caused it. Attributing it would need ablation runs, and none is planned here.
+
+Evidence for this section is in `docs/td3/evidence/run4-prereg/`:
+- `target-reading-baseline.log` and `run3-target-reading-baseline.csv`: the extended `td3_actor_probe` on run 3's `ckpt-0060000`, `ckpt-0150000` and `ckpt-0160083` (the baseline).
+- `fresh-target-reading.csv`: the same probe on the untrained default agent and on the untrained run 4 agent.
+- `run4-launch-dryrun.log`: the dry run of the exact run 4 launch file.
+
+**Where the changes live.** Everything is in `src/td3` and `scripts/td3`. The shared env (`src/env`), `projectConfig`, the reward code, SAC, `makeTD3`, IK and every safety check are untouched.
+- `spec.variant` (`src/td3/td3Variant.m`) holds the five switches. Left empty, as in runs 1–3, every switch is off: `td3_train` builds `makeTD3` itself, keeps the ±0.01 rad action spec, makes no extra random draws and evaluates with the shared `frozenController`. Runs 1–3 therefore train and evaluate exactly as before.
+- `td3_train` applies the variant in its own `rlFunctionEnv` wrapper (its `reset` and `step` around the shared `taskReset` and `taskStep`).
+- `td3_evaluate` reads the run's `spec.variant` from `run.json` and uses `td3Controller`, so the frozen policy sees what it saw in training.
+- `td3Continuation` refuses to continue a checkpoint under a different variant, because its buffer holds other action and observation units. This is stricter than before, not looser.
+- `run.json` gains a `variant` record: the settings, the 20-entry scale table and the noise in rad. `episodes.csv` gains a last column, `StartWaypoint`.
+
+**The five changes**
+
+1. **Stage-1 case pool.** Stage 1 draws a new route every episode from 1,000 cases of training seed 31, instead of repeating case `31-001`.
+   - Built as `sampleCases(model,cfg,31,1000,2)` through the `td3Cases` cache. `sampleCases` uses the same stage-1 geometry for stages 1 and 2 (segments 0.045–0.105 m, route spread ×1). Its only stage-1 special case is repeating one case, and the pool skips that. Case 1 of the pool equals `31-001`, which the dry run checks.
+   - Each episode draws a case with `randi`, the same code path stages 2 and 3 already use. Stages 2 and 3 keep their 50 cases each.
+   - Why: §8 found that the actor learned stage 1's one case, not the task.
+   - Why 1,000: run 3 ran 523 stage-1 episodes, and short episodes (change 4) add more. With 1,000 cases most stage-1 episodes see a route not seen before.
+   - Seeds 201 and 301 are never used. The dry run built the pool in 689 s (11.5 min) and cached it in `output/td3-cache`, so the worker does not spend that time.
+   - "Nearby targets, as SAC does": Abdullah's SAC trainer is not in this repo, and the shared `train_agent` also repeats the one stage-1 case. "Nearby" here means stage-1 segment lengths. This is my reading; Helios or Abdullah should confirm that it matches the SAC method.
+
+2. **Normalised actions.** The agent acts in −1…+1. The wrapper multiplies by `cfg.maxIncrement` (0.01 rad) before `taskStep`, which still clips at ±0.01 rad as before.
+   - The exploration and smoothing overrides are in agent units, so they are ×100. The noise in rad is unchanged, and the dry run asserts it:
+
+     | Override | Run 3 (rad) | Run 4 (agent units) | Run 4 in rad |
+     |---|---:|---:|---:|
+     | ExplorationStd | 0.003 | 0.3 | 0.003 |
+     | ExplorationStdMin | 0.001 | 0.1 | 0.001 |
+     | ExplorationStdDecay | 1e-5 | 1e-5 (a rate, no unit) | – |
+     | TargetSmoothStd | 0.002 | 0.2 | 0.002 |
+     | TargetSmoothStdMin | 0.002 | 0.2 | 0.002 |
+     | TargetSmoothLimit | 0.005 | 0.5 | 0.005 |
+
+   - Why: in §7 the ±0.01 output scaling multiplies the actor's Jacobian by 0.01. With ±1 actions the actor ends in its `tanh`, and the critic's action input is of order 1, like the scaled observations.
+
+3. **Fixed input scale.** One `scalingLayer` (`obsScale`, obs ./ scale, no learnable parameters) sits between the observation input and the first layer of the actor and of both critics (`src/td3/td3MakeAgent.m`).
+   - The agent is first built by `makeTD3` under seed 401, at the same width 128, with the same layout and the same initial weights, and the layer is then inserted. A check in MATLAB gave the new actor on obs exactly the output of the `makeTD3` actor on obs ./ scale (difference 0), and the same for critic 1.
+   - The critics' action input is not scaled: under change 2 it is already −1…+1.
+   - Every constant comes from the observation's definition (`taskObservation`, `pandaModel`, `projectConfig`). None is estimated from data or from seeds 201 or 301. `src/td3/td3ObservationScale.m` holds the vector with its reasons:
+
+     | Inputs | Scale | Reason |
+     |---|---|---|
+     | 1–7 joint angles q1…q7 | 2.8973, 1.7628, 2.8973, 3.0718, 2.8973, 3.7525, 2.8973 rad | each joint's largest \|limit\| in `pandaModel`, so each stays in −1…+1 |
+     | 8–10 target error x, y, z | 0.1 m each | the order of one waypoint segment (0.045–0.105 m in stages 1–2; 0.060–0.165 m, then ×1.45, in stage 3) |
+     | 11 active waypoint | 4 | the number of waypoints, so 0.25–1 |
+     | 12 dwell fraction | 1 | already 0–1 (dwell steps / `cfg.holdSteps`) |
+     | 13 time remaining | 1 | already 0–1 (1 − steps / `cfg.maxSteps`) |
+     | 14–20 previous applied increment | 0.01 rad each | `cfg.maxIncrement`, so each stays in −1…+1 |
+
+   - Why: §8 measured that the actor barely reads the target error, which reaches it at about 0.05 m against about 0.8 rad for the joint angles.
+
+4. **Easier 1- and 2-waypoint training episodes**, in all three stages: 20% of training episodes start at waypoint 4 (one waypoint left), 20% at waypoint 3 (two left), and 60% run the full route.
+   - The start pose is the case's own witness pose at the previous target (`witness(:,k)`). `taskReset` has already checked the whole witness route safe, and `td3StartAt` checks the pose again.
+   - The counters start at zero, so `Waypoints` counts only the waypoints reached in that episode. The 400-step timeout and every reward term are unchanged. One `rand` per episode picks the start; this draw happens only under this variant.
+   - `StartWaypoint` in `episodes.csv` records each episode's start, and the traces' `ActiveWaypoint` column shows it too.
+   - Why: in run 3 every stage-1 waypoint episode ended in the wrist fold, so waypoints 3 and 4, holding and the success reward were almost never experienced. Short episodes give them directly.
+   - Why this mix: the scored task is the full route, so it stays the majority. Equal, round shares for one and two waypoints. None of it was tuned on seed 201.
+
+5. **Time-remaining input clamped at ≥ 0.75** (`td3Observe`): the agent sees observation 13 as max(value, 0.75), in training, in evaluation (`td3Controller`) and in the probe alike.
+   - The real timeout stays at 400 steps, with its penalty unchanged.
+   - The input still falls from 1 to 0.75 over the first 100 steps, then stays at 0.75. Why: a short episode starts with the time input at 1, while a full route reaches the same waypoint later. Past step 100 the clamp makes those two situations look the same to the agent.
+
+**The scored test is unchanged:** frozen, greedy evaluation on the 10 seed-201 cases (`sampleCases(...,201,10,3)`), starting at waypoint 1, on the 4-waypoint task, through the shared `evaluateCases` and `rolloutCase`. Seed 301 is not used.
+
+**Everything else is exactly run 3:** actor L2 0, critic L2 at its default, learning rates 3e-4, buffer 1e6, warm start 2000, the v2 reward weights (progressPerMetre 50, waypoint 10), a 300k budget, stage shares, checkpoints every 10k, traces every 20, monitor off, a fresh start, seeds 31/32/33 and agent seed 401. The launch file asserts it.
+
+**Launch file: `scripts/td3/td3_run4_launch.m`, the exact file to run.**
+- It loads run 3's `spec.mat`, sets the variant and the ×100 noise, and asserts that the spec equals run 3's in every other field.
+- It also asserts the rad noise, the seeds (no 201 or 301), the stage-1 pool, the short-episode start and the `obsScale` layer in all three networks, then runs `td3_preflight` (now with a Variant row).
+- **Unlike run 3's file, it defaults to a dry run.** Launching needs `dryRun = false; run('.../td3_run4_launch.m')`; it then calls `td3_launch`, so the worker is detached.
+- The dry run passed every check: 1,000 distinct cases, case 1 = `31-001`, segments within 0.045–0.105 m; starts at waypoints 3 and 4 with the counter at 0; `obsScale` in all three networks; noise 0.003 / 0.002 / 0.005 rad; all 15 preflight rows pass; it ended "DRY RUN: not launched" (`run4-launch-dryrun.log`).
+- The launch waits for Nyx's preflight GO and Helios's push.
+
+**Wiring smoke, not run 4** (`run4-wiring-smoke.log`): a 600-step smoke run (`td3RunSpec("smoke")`, so default noise, not run 4's spec) with run 4's five switches. It trained, evaluated and probed without error.
+- `run.json` carries the variant record with a 0.01 rad action unit.
+- `episodes.csv` ends in `StartWaypoint`; both stage-3 episodes started at waypoint 4.
+- `td3_evaluate` and `td3_actor_probe` read the variant from `run.json`.
+- The probe on its first checkpoint equals the fresh run 4 agent above.
+- Its scores mean nothing and are not results.
+
+`checkcode` is clean on all 15 changed files. `checkTD3RunRecords` and `td3_gui_selfcheck(pwd,false)` pass.
+
+**Checked and not changed:**
+- `td3_run3_launch.m` now compares against run 2's revalidated spec, because specs carry a `variant` field. Run 3's behaviour does not change.
+- No reward weight, safety check, seed or shared file changes. No safety check is changed or proposed.
+
+**Target-reading probe.** `td3_actor_probe` gains three columns, on the same 10 seed-201 start observations, frozen and noise-free:
+- `CosReverse`: the mean cosine between a(s) and a(s with the target error, obs 8–10, negated);
+- `ReverseNonPositive`: how many of the 10 have that cosine ≤ 0;
+- `DownhillPositive`: how many have `CosDownhill` > 0.
+
+Under a variant the actor sees `td3Observe(obs)` and its output is converted to rad, so every column stays in rad. The old columns are unchanged: at run 3's `ckpt-0150000` they match the earlier probe to 4e-14.
+
+**Baseline** (`run3-target-reading-baseline.csv`, `fresh-target-reading.csv`):
+
+| Agent | Actor norm | Mean \|a\| (rad) | Spread (rad) | CosDownhill | Downhill > 0 | CosReverse | Reverse ≤ 0 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fresh default (±0.01 rad) | 13.34 | 0.0027 | 1.1e-4 | −0.10 | 5/10 | 1.00 | 0/10 |
+| Fresh run 4 agent | 13.34 | 0.0013 | 4.9e-4 | −0.03 | 4/10 | 0.79 | 0/10 |
+| Run 3 `ckpt-0060000` | 22.10 | 0.0095 | 4.2e-6 | 0.03 | 6/10 | 1.00 | 0/10 |
+| Run 3 `ckpt-0150000` | 32.14 | 0.0089 | 0.0022 | 0.06 | 5/10 | 0.78 | 0/10 |
+| Run 3 `ckpt-0160083` | 33.31 | 0.0090 | 0.0022 | 0.11 | 5/10 | 0.84 | 0/10 |
+
+**Pre-registered reading** (run 4 against run 3)
+1. **Target-reading checks** at `ckpt-0060000`, `ckpt-0150000` and `ckpt-0300000` (the three stage ends), with `td3_actor_probe`:
+   - (a) **Activity, as in §7:** actor norm above 1, greedy mean |a| at least 0.001 rad, and spread at least 1e-4 rad.
+   - (b) **Reversal:** mean `CosReverse` ≤ 0, and `ReverseNonPositive` at least 8/10. A policy that reads the target turns its move round when the error is reversed (−1 if it reads nothing else); one that ignores the target keeps its move (+1). Run 3: 0.84 and 0/10.
+   - (c) **Downhill:** mean `CosDownhill` at least 0.3, and `DownhillPositive` at least 8/10. "> 0" alone would not separate run 4 from run 3, which already had 0.11 and 5/10. For directions with no relation to the target, the mean cosine over 10 cases in 7 joints has a standard error of about 0.12 (1/√7/√10). So 0.3 is about 2.5 standard errors above chance, and 8/10 positive has p ≈ 0.055 under chance.
+
+   Verdict per checkpoint:
+   - **Fixed:** (a), (b) and (c) all pass.
+   - **Partly fixed:** (a) passes and only one of (b), (c) passes; or neither passes but mean `CosReverse` is below 0.5, a clear drop from run 3's 0.84.
+   - **Not fixed:** anything else, including any checkpoint where (a) fails.
+
+   The verdict at 300k is the target-reading result. The verdicts at 60k and 150k show its course.
+2. **Main result: the frozen 10-case full-route evaluation** (`td3_evaluate` on run 4's `policy.mat` at 300k), against run 3's `ckpt-0160083` (0/10 successes, 0 waypoints, 10/10 self-collisions, median final error 0.295 m) and runs 1 and 2 (0/10, 10/10 timeouts, 0.0985 and 0.0987 m). Measures are reported separately:
+   - successes;
+   - waypoints reached;
+   - joint-limit and self-collision terminations;
+   - timeouts;
+   - median final error.
+
+   The order is: more successes, then more waypoints, then fewer safety terminations, then a lower median final error. `ckpt-0060000` and `ckpt-0150000` are evaluated on the same cases as a secondary trend. If run 4 stops before 300k, its last checkpoint is evaluated and labelled as such.
+3. **Training telemetry (secondary):** waypoints and safety terminations per stage, split by `StartWaypoint`.
+
+**Possible outcomes:**
+- Target reading fixed and the evaluation reaching waypoints: the bundle works. Which change matters would need ablations, which are Ahmed's call.
+- Target reading fixed but no evaluation waypoints: the actor reads the target but does not get there in time or safely. Report the terminations; no safety check is changed.
+- Not fixed or only partly fixed: the TD3-side levers in this bundle are used up. **The next lever is the shared curriculum**, which is Ahmed's call because it is shared with SAC: the stage design in `sampleCases` and the stage shares used by both methods, and the shared reward.
+
+**Note for the GUI** (now Hephaestus's): specs carry a `variant` field, `run.json` a `variant` record, `eval.json` a `variant` text, and `episodes.csv` a `StartWaypoint` column.
