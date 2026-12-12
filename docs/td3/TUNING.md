@@ -71,7 +71,7 @@ All runs use the starter network sizes, `maxIncrement` ±0.01 rad, training seed
 - **v1 drives into limits, then stops moving.** With exploration scaled to the action (std 0.003) saturation falls to under 0.1 %. Early episodes end on joint limits (15) and self-collisions (8); after that the policy learns that small motions avoid the failure penalty and settles into near-still timeouts (mean |increment| 0.002 rad), with progress reward near 0.
 - **v2 (stronger reward) fails the same way.** Raising progressPerMetre 20 → 50 and waypoint 4 → 10 did not change the pattern: 24 safety terminations in stage 1 (16 joint limit, 8 self-collision; v1 had 23), then 37 of 38 stage-3 episodes time out with near-zero motion. Stage-3 median min-error 0.079 m (v1 0.074 m); best min-error over the run 0.022 m, just outside the 0.02 m position tolerance (v1 0.019 m in stage 2: inside it once, but without holding the dwell, so no waypoint). Within 30k steps neither reward gets the policy to commit to a target. The last ten episodes of v1 and v2 are near-identical (same cases, same min-errors within 1 mm), which suggests the policy has collapsed to a near-still action rather than a reward-specific behaviour.
 
-## 5. Run 1 (300k) result and the run 2 change (written 12 Dec 2026, about 04:50, before run 2 started)
+## 5. Run 1 (300k) result and the run 2 change (written 12 Dec 2026, before run 2 started at 04:32:56; commit aafb447)
 
 **Run 1** (`td3-dev-20261212-014624-317`, v1 agent settings + v2 reward). Per stage, from the runner's log (`notes/td3-workstation-20261211/runs/full-run-log.md`):
 

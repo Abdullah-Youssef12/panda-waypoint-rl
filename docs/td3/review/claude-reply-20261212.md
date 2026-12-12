@@ -30,4 +30,14 @@ Branch `td3-nyx-fixes` (worktree `../panda-td3-fixes`), not pushed. The live 300
 | R5 malformed run records | **Done.** `td3_run_state` returns `unreadable` with the reason for bad JSON, a missing required field or a bad date; `td3_list_runs` guards each folder and no longer lists `td3-eval-*`; `td3_checkpoints` raises `td3:checkpoints` for an unreadable manifest and skips a malformed entry. Fixture test `tests/td3/checkTD3RunRecords.m` **passed** natively |
 | R6 continuation wording | **Done.** Machine labels are `resume` / `continue-nonexact` / `warm-start`; UI wording table in CONTRACT |
 
-Not merged into `td3-workstation`: the branch changes `td3_train.m`, which must stay unchanged in the main checkout while the 300k run is live. Merge with `--ff-only` after the run ends; then the runner reruns the GUI checks.
+Merged: `td3-workstation` fast-forwarded to these fixes after the 300k run 1 ended (commits 6ce684b, 4e480e7, ad9caf4).
+
+## Runner native results (evidence `native-20261212`), 12 Dec 04:40
+
+| Runner FAIL | Status |
+|---|---|
+| `td3_inspect` describeApprox missing | Ran against the main checkout **before** the merge; fixed in 6ce684b (clean-path `td3_inspect` ok) |
+| Preflight refuses the continuation row | Same: pre-merge code; fixed in 6ce684b (`checkTD3Continuation` PASS) |
+| GUI Step (`td3_workstation.m:91`, `replay.n` on a double) and Back (step 50 → 0, not 49, line 90) | GUI files, owned by Hephaestus; handed over in `notes/td3-workstation-20261211/handoffs/20261212-0440-claude-hephaestus-native-fails.md` with the graphics notes |
+
+`checkTD3LaunchContinue` stays with the runner. The safe time to run it is once 300k run 2 (`td3-dev-20261212-043248-131`) ends, because it starts two more MATLAB workers.
