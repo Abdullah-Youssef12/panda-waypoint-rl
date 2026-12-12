@@ -1,0 +1,48 @@
+Dry run 12-Dec-2026 06:14:54, HEAD 9b213c1
+RUN 3 SPEC = run 2 (td3-dev-20261212-043248-131) + ActorL2Regularization 0
+             schema: "td3-spec/1"
+               mode: "dev"
+               name: "p3-td3-300k-v2-lr3e-4-actorl2-0"
+             budget: 300000
+    checkpointEvery: 10000
+         traceEvery: 20
+            monitor: 0
+          overrides: [1×1 struct]
+    rewardOverrides: [1×1 struct]
+       approvalNote: "Ahmed: if not back by 10:00, run another trial while Claude weekly < 50% (12 Dec 2026, via Helios); run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7"
+         resumeFrom: ""
+
+            ExplorationStd: 0.0030
+         ExplorationStdMin: 1.0000e-03
+       ExplorationStdDecay: 1.0000e-05
+           TargetSmoothStd: 0.0020
+        TargetSmoothStdMin: 0.0020
+         TargetSmoothLimit: 0.0050
+            ActorLearnRate: 3.0000e-04
+           CriticLearnRate: 3.0000e-04
+    ExperienceBufferLength: 1000000
+         NumWarmStartSteps: 2000
+     ActorL2Regularization: 0
+
+    progressPerMetre: 50
+            waypoint: 10
+
+                 Check                  Status                                                                                                                        Detail                                                                                                                    
+    ________________________________    ______    ______________________________________________________________________________________________________________________________________________________________________________________________________________________________________________
+
+    "MATLAB"                            "pass"    "Release 2026a"                                                                                                                                                                                                                               
+    "Reinforcement Learning Toolbox"    "pass"    "installed"                                                                                                                                                                                                                                   
+    "Deep Learning Toolbox"             "pass"    "installed"                                                                                                                                                                                                                                   
+    "Robotics System Toolbox"           "pass"    "installed"                                                                                                                                                                                                                                   
+    "RL licence"                        "pass"    "available"                                                                                                                                                                                                                                   
+    "Spec"                              "pass"    "dev p3-td3-300k-v2-lr3e-4-actorl2-0, 300000 steps"                                                                                                                                                                                           
+    "Seeds"                             "pass"    "train 31/32/33, agent 401; 301 is not used"                                                                                                                                                                                                  
+    "Overrides"                         "pass"    "11 TD3 option(s), note: Ahmed: if not back by 10:00, run another trial while Claude weekly < 50% (12 Dec 2026, via Helios); run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7"
+    "Reward"                            "pass"    "TD3-only variant: progressPerMetre=50, waypoint=10"                                                                                                                                                                                          
+    "Resume"                            "pass"    "fresh run"                                                                                                                                                                                                                                   
+    "Monitor"                           "pass"    "telemetry files only"                                                                                                                                                                                                                        
+    "Files"                             "pass"    "all present"                                                                                                                                                                                                                                 
+    "Output folder"                     "pass"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output"                                                                                                                             
+    "Free disk"                         "pass"    "440.1 GB free"                                                                                                                                                                                                                               
+
+DRY RUN: not launched

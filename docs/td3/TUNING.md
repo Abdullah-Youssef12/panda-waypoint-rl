@@ -109,7 +109,7 @@ Not chosen:
 
 Run 2 counts as "fixing run 1's failure" only if it keeps or improves its stage-1 waypoints **and** reaches at least one waypoint in stage 2 or 3. A lower learning rate can also just learn more slowly. If run 2 has fewer stage-1 waypoints and nothing later, that is the result, reported as is.
 
-## 6. Run 2 (learning rate 3e-4) training result (written 12 Dec 2026, 05:55; frozen evaluation added at 06:25)
+## 6. Run 2 (learning rate 3e-4) training result (written 12 Dec 2026, 05:55; frozen evaluation added at 06:01)
 
 Per stage, computed from run 2's `episodes.csv`, the same way as run 1's table (the same computation on run 1's file gives exactly the run 1 numbers above):
 
@@ -134,7 +134,12 @@ Stage 1 has one truncated episode as well (the cut at the stage budget), as in r
 
 What a run 3 would test is open, and is decided with the frozen evaluation in hand. The collapse starts at the stage-2 change of targets in both runs, so the next question is about the curriculum shift and the actor's response to it, not about stage-1 learning. No environment or reward change is made without Ahmed.
 
-## 7. Why stages 2 and 3 go still, and the run 3 change (written 12 Dec 2026, about 06:35, before any run 3; pre-registered)
+## 7. Why stages 2 and 3 go still, and the run 3 change (first written 12 Dec 2026 at 06:02 in 55cf530; revised about 06:25 after Nyx's run 3 preflight review `docs/td3/review/nyx-20261212-run3-preflight.md`; before any run 3; pre-registered)
+
+Evidence for this section is in `docs/td3/evidence/run3-prereg/`:
+- `actor-probe.csv` and `actor-probe.log`: the output of `scripts/td3/td3_actor_probe.m`, run on the fresh agent and on every checkpoint of runs 1 and 2 and of the L2-off check run. The probe's header defines every column.
+- `launch-dry-run.log`: a dry run of the exact run 3 launch file.
+- `scratch-probe.m` and `scratch-probe2.m`: the first, uncommitted probes behind 55cf530. The committed probe reproduces their numbers, for example run 2's actor norm 2.26/0.59/0.0014 at 10k/20k/60k and its mean |a| 0.0034 at 10k.
 
 **What changes at the stage-2 boundary (step 60k)**, read from the saved files of runs 1 and 2:
 - **Cases:** stage 1 is one case repeated (`31-001` in every one of run 2's 168 stage-1 episodes; `sampleCases.m`: "Stage 1 deliberately repeats one easy route"). Stage 2 has 50 different cases and stage 3 another 50, with the route spread scaled by 1.45.
@@ -142,51 +147,72 @@ What a run 3 would test is open, and is decided with the frozen evaluation in ha
 - **Exploration noise:** it decays smoothly and has no step at the boundary. With std 0.003 and decay 1e-5 per step, it is 0.00165 rad at 60k and reaches its 0.001 floor at step 109,861.
 - **Buffer:** 1e6 transitions, never full in 300k steps. At the boundary it holds all 60k stage-1 transitions (one case), and it keeps them all to the end.
 
-**What the actor is doing at the boundary: it is already off.**
-- *The frozen policies output one constant tiny action* (the central fact). In both seed-201 evaluations the mean |increment| is identical on all 10 cases: 1.4e-5 rad for run 1 and 5.3e-6 rad for run 2, about 1/1000 to 1/2000 of the bound. An output that does not change with the observation is what a network with near-zero weights gives: only the biases are left, so tanh(bias)×0.01 is the same for every input.
-- *Actions are pure noise from stage 1 on.* Run 2's mean |increment| matches exploration noise alone: 0.0014 rad at the end of stage 1, against E|N(0, 0.00165)| = 0.0013, and 0.0008 rad from about 110k, against E|N(0, 0.001)| = 0.0008.
-- *The greedy actor outputs about zero.* On 10 seed-201 stage-3 start states (`probe.m`), the run 2 actor gives a mean |a| of 0.0034 rad at 10k, and about 0 at every checkpoint from 60k to 300k. Run 1 is the same from 60k on.
-- *Its weights decay to zero during stage 1.* Run 2's actor weight norm (all learnable parameters):
+**What the actor is doing by the boundary: it has stopped.** Frozen, noise-free probe on the start observations of the 10 seed-201 stage-3 cases:
+- *The frozen policies output one constant tiny action.* At run 2's final checkpoint the greedy action has mean |a| 5.3e-6 rad and a spread of exactly 0 across the 10 observations; its seed-201 evaluation shows the same 5.3e-6 rad on every case. Run 1 gives 1.4e-5 rad, again with spread 0 and the same in its evaluation. An output that does not change with the observation is what a network with near-zero weights gives: only the biases are left.
+- *Its weights shrink during stage 1.* Actor weight norm (all learnable parameters) and greedy mean |a| in rad:
 
-  | Step | Fresh | 10k | 20k | 30k | 40k | 50k | 60k | 300k |
-  |---|---:|---:|---:|---:|---:|---:|---:|---:|
-  | Actor norm | 13.34 | 2.26 | 0.59 | 0.17 | 0.10 | 0.025 | 0.0014 | 0.0016 |
+  | Checkpoint | Fresh | ~10k | ~20k | ~30k | ~40k | ~50k | 60k | 150k | 300k |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | Run 1 actor norm | 13.34 | 0.36 | 0.015 | 0.0016 | 0.0005 | 0.008 | 0.0009 | 0.0002 | 0.0045 |
+  | Run 2 actor norm | 13.34 | 2.26 | 0.59 | 0.16 | 0.097 | 0.025 | 0.0014 | 3e-5 | 0.0016 |
+  | Run 2 greedy mean \|a\| | 0.0027 | 0.0034 | 0.00035 | 0.00034 | 0.00028 | 5e-5 | 3e-6 | 9e-8 | 5e-6 |
 
-  Over the same span the critic grows (10.1 → 17.1). The critic's TD target settles at about −3.3, the value of a still arm, and the critic's slope with respect to the action, at the bound's scale, is 0 from 60k on.
+  The checkpoint ids are `ckpt-00x0055` for run 1 and `ckpt-00x0036` for run 2, then `ckpt-0060000`, `ckpt-0150000` and `ckpt-0300000`; every checkpoint is in the CSV. Over the same span the critics' norm grows (run 2: 10.1 → 17.1), and Q1(s, 0) falls to about −3.1 in run 2 by 300k (run 1: −2.2), roughly the value of a still arm. The critic's action slope at a = 0, at the bound's scale, falls from 0.0018 (fresh) to 2e-4 at 10k in run 2, and to at most 6e-6 after 40k. In run 1 it is at most 5e-7 from 10k on. Most of these later values are 0 in the CSV, which means below the probe's single-precision resolution.
+- *Actions in training look like exploration noise alone.* Run 2's training mean |increment| is 0.0014 rad at the end of stage 1, against 0.0013 for noise alone, E|N(0, 0.00165)|. From about 110k it is 0.0008 rad, against E|N(0, 0.001)| = 0.0008.
 
-**Diagnosis.** In R2026a, `rlOptimizerOptions` defaults to `L2RegularizationFactor` 1e-4 with Adam, for the actor as well as the critic.
-- The actor's gradient from the critic passes through the output scaling of ±0.01 rad, so it is about 100 times smaller than in a unit-action task. The L2 term, by contrast, is not scaled.
-- Once that policy gradient is small, the weight-decay term dominates. Adam normalises the step size, so each update moves every weight towards zero by about the learning rate.
-- The actor therefore shrinks to the zero function within stage 1. The robot then only moves by exploration noise, which keeps shrinking until it reaches its floor.
-- Run 2's lower learning rate slowed this decay, which explains its better stage 1 (66 waypoints against 15). It did not stop it.
-- The stage-2 boundary coincides with the actor's death; it doesn't cause it. This corrects the last paragraph of section 6. The TD3 authors' reference code uses no weight decay.
+**Leading hypothesis: weight decay shrinks the actor; run 3 tests it.** In R2026a, `rlOptimizerOptions` defaults to `L2RegularizationFactor` 1e-4 with Adam, for the actor and for both critics; runs 1 and 2 record these values in `run.json`. The proposed mechanism:
+- The ±0.01 rad output scaling multiplies the actor's Jacobian by 0.01, other derivatives held fixed. The L2 term on the weights carries no such factor. This is a structural argument; the size of the policy gradient in these runs has not been measured.
+- When the critic's action slope is small, the L2 term can make up most of the actor's gradient. Adam rescales steps by the running gradient size, so those steps can stay near the learning rate in size and point towards zero. Adam does not guarantee this for every weight or every update.
+- This is consistent with the data above: the actor norm falls fastest at learning rate 1e-3 (run 1), more slowly at 3e-4 (run 2), and in both runs it falls to about zero within stage 1. Run 2's better stage 1 (66 waypoints against 15) fits a slower decay, but the comparison does not prove that the decay rate caused it.
+- On this reading the stage-2 boundary coincides with an actor that has already stopped; the boundary itself doesn't cause it. This revises the last paragraph of section 6.
+- The TD3 authors' reference code gives its Adam optimisers no weight decay.
 
-**Run 3 change (one TD3-only change): actor L2 regularisation 1e-4 → 0** (new override key `ActorL2Regularization`; `CriticL2Regularization` exists too but stays at the default). Everything else is exactly run 2:
+Not shown by the evidence: that the decay alone causes the failure. The critic's flat action slope could also come first, for other reasons, with the decay only finishing the job. Run 3 separates the two: with no L2 on the actor, a flat critic should leave a large but uninformed actor, not a zero one.
+
+**Run 3 change (one TD3-only change): actor L2 regularisation 1e-4 → 0** (override key `ActorL2Regularization`; `CriticL2Regularization` exists too but stays at the default). Everything else is exactly run 2:
 - the v1 exploration and smoothing settings, buffer 1e6, warm start 2000;
 - actor and critic learning rate 3e-4;
 - the v2 reward weights (progressPerMetre 50, waypoint 10);
-- 300k budget, stage shares, seeds 31/32/33 and agent seed 401;
+- 300k budget, stage shares, checkpoints every 10k, traces every 20, monitor off, fresh start;
+- seeds 31/32/33 and agent seed 401;
 - environment and shared config untouched; no seed 301.
 
-It costs nothing in speed. Launch spec: `td3RunSpec("dev", name="p3-td3-300k-v2-lr3e-4-actorl2-0", budget=300000, checkpointEvery=10000, traceEvery=20)`, overrides = run 2's `spec.mat` overrides plus `ActorL2Regularization = 0`, rewardOverrides = run 2's; `td3_preflight`, then `td3_launch`. The launch is Helios's call under Ahmed's 10:00 rule.
+**Launch file: `scripts/td3/td3_run3_launch.m`, the exact file to run.**
+- It loads run 2's `spec.mat` and adds `ActorL2Regularization = 0`.
+- It asserts that the new spec equals run 2's in every field except the name, the approval note and that one override, then runs `td3_preflight` and `td3_launch`.
+- With `dryRun = true` it stops after the preflight. `launch-dry-run.log` shows the dry run at 9b213c1: every check passes.
+- The launch is Helios's call under Ahmed's 10:00 rule.
+- It costs nothing in speed.
 
-**Short mechanism check before run 3** (`td3-dev-20261212-055814-020`, `check-actorl2-0-20k`, run 3's settings for 20k steps, so stage 1 is only 4k steps; it is a check of the weight decay, not a result). I stopped it at step 7,640 with a STOP_REQUEST, to keep MATLAB light while the runner ran its tests; the stop saves a checkpoint.
-- **The setting reaches training:** both saved agents record actor L2 0, with the critic's still at 1e-4.
-- **The actor no longer decays:** its weight norm goes 13.34 (fresh) → 13.48 at 4,000 → 13.81 at 7,640. With L2 1e-4, run 2 had already fallen to 2.26 by 10,036 and 0.59 by 20,036.
-- **It moves more early on:** in its first 7,640 steps it ran 51 episodes, with 2 waypoints, 18 joint-limit and 31 self-collision terminations, saturation 17 % and mean |increment| 0.0056 rad. Run 2's first 7,640 steps had 36 episodes, 2 waypoints, 17 joint-limit and 19 self-collision terminations, saturation 4.8 % and 0.0041 rad. This comparison is not like for like: the check's stage 2, with its 50 varied cases, starts at 4k, while run 2 was still on its one stage-1 case. Even so, a live actor may hit safety terminations for longer than run 2 did.
+**Short check of the setting** (`td3-dev-20261212-055814-020`, `check-actorl2-0-20k`): run 3's settings with a 20k budget, so stage 1 is only 4k steps. It is a check that the setting reaches training and stops the decay, not a matched ablation or a result. I stopped it at step 7,640 with a STOP_REQUEST, to keep MATLAB light while the runner ran its tests; the stop saves a checkpoint.
+- **The setting reaches training:** both saved agents record actor L2 0, with the critics' still at 1e-4. Nyx found the full agent options differ from run 2's only in actor L2.
+- **The actor does not shrink:** its norm goes 13.34 (fresh) → 13.48 at 4,000 → 13.81 at 7,640. Run 2 was at 2.26 by 10,036.
+- **But its output is nearly constant and large:** greedy mean |a| 0.0050 rad at 4,000 and 0.0089 rad at 7,640 (89 % of the bound), with a spread across the 10 observations of only 1.2e-4 and 3.0e-5 rad. The fresh actor's spread is 1.1e-4 rad. So at 7,640 the actor is alive but barely depends on the observation, and it pushes the joints hard.
+- **It hits more safety terminations early:** in its first 7,640 steps it ran 51 episodes, with 2 waypoints, 18 joint-limit and 31 self-collision terminations, saturation 17.3 % and mean |increment| 0.0056 rad (episode means; step-weighted 14.5 % and 0.0052 rad, from Nyx's review). Run 2's first 7,631 steps had 36 episodes, 2 waypoints, 17 joint-limit and 19 self-collision terminations, saturation 4.8 % and 0.0041 rad. This is not a like-for-like comparison: the check's stage 2, with its 50 varied cases, starts at 4k, while run 2 was still on its one stage-1 case.
 
 Not chosen:
-- **Critic L2 off as well:** the evidence is about the actor (the critic's weights grow), so this stays one change.
-- **A smaller actor L2 (e.g. 1e-6):** zero is the reference setting and the cleaner test of the diagnosis.
-- **A still lower learning rate:** it slows the decay without removing it.
+- **Critic L2 off as well:** the evidence is about the actor (the critics' norm grows), so this stays one change.
+- **A smaller actor L2 (e.g. 1e-6):** zero is the reference setting and the cleaner test of the hypothesis.
+- **A still lower learning rate:** on the hypothesis it slows the decay without removing it.
 - **Rescaling the actor's output or its inputs:** this needs the network built by the shared `makeTD3`.
 - **Curriculum or reward changes:** shared with SAC, so they are Ahmed's call.
 
-**Pre-registered reading** (run 3 against run 2):
-1. **Mechanism:** the actor weight norm at the 60k and 300k checkpoints stays above 1 (run 2: 0.0014 and 0.0016), and the stage-2/3 mean |increment| is above the noise-only 0.0008 rad. If the norm still collapses, the diagnosis is wrong, and that is reported as is.
-2. **Fix:** run 3 counts as fixing the stage-2/3 failure only if it reaches **at least one waypoint in stage 2 or 3**.
-3. Then, for ranking, the same metrics as before: training waypoints over the run (run 2: 66), frozen seed-201 evaluation timeouts (run 1: 0/10, 0 waypoints; run 2 pending), and stage-3 median min-error (run 2: 0.096 m).
+**Pre-registered reading** (run 3 against run 2). Policy activity is judged only from frozen, noise-free actions: `td3_actor_probe` on run 3's checkpoints, with the same 10 seed-201 start observations. The training mean |increment| is not used, because it includes exploration noise.
+1. **Mechanism (the hypothesis):** at `ckpt-0060000`, `ckpt-0150000` and `ckpt-0300000`:
+   - actor norm above 1 (run 2: 0.0014, 3e-5, 0.0016);
+   - greedy mean |a| at least 0.001 rad (run 2: 3e-6, 9e-8, 5e-6);
+   - spread across the 10 observations at least 1e-4 rad, about the fresh actor's 1.1e-4 (run 2: 0, 0, 0).
+
+   If the norm collapses anyway, the hypothesis is wrong. If the norm stays up but the spread stays near 0, the actor is alive but ignores its input; the decay was then not the only problem, and the check run already hints at this. Each is reported as found.
+2. **Fix:** run 3 counts as fixing the stage-2/3 failure only if it reaches **at least one waypoint in stage 2 or 3** in training.
+3. **Frozen seed-201 evaluation**, each measure reported separately against the same baseline for both runs (run 1 and run 2: 0/10 successes, 10/10 timeouts, 0 waypoints, 0 violations; median final error 0.0985 and 0.0987 m):
+   - successes, where more is better;
+   - timeouts, where fewer is better only when the episodes end in waypoints and success, not in safety terminations;
+   - waypoints reached;
+   - joint-limit and self-collision violations, where any is worse than run 2's 0;
+   - median final error.
+4. **Ranking**, after those: training waypoints over the run (run 2: 66), then stage-3 median min-error (run 2: 0.096 m).
 
 **Possible outcomes:**
-- If the actor stays alive but stages 2 and 3 still reach no waypoint, the weight decay was the cause of the stillness but not the whole failure. The next question is then generalising from the single stage-1 case, which is a shared curriculum matter for Ahmed.
-- A live actor may also move more (the check above already shows more early safety terminations). Safety terminations and saturation are reported per stage and set against run 2's 42, all in its first 10,036 steps. No safety check is changed.
+- If the actor stays alive and varies with the observation but stages 2 and 3 still reach no waypoint, the decay explained the stillness but not the whole failure. The next question is then generalising from the single stage-1 case, which is a shared curriculum matter for Ahmed.
+- A live actor may move more and hit safety terminations for longer; the check run already shows this early. Safety terminations and saturation are reported per stage and set against run 2's 42, all in its first 10,036 steps. No safety check is changed.
