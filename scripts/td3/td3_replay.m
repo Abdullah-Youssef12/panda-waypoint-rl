@@ -34,8 +34,15 @@ else
 end
 cla(ax); ax.XTickMode = 'auto'; ax.YTickMode = 'auto'; ax.ZTickMode = 'auto';
 ax.XLimMode = 'auto'; ax.YLimMode = 'auto'; ax.ZLimMode = 'auto';
+quiet = warning('off'); % show() warns "Illegal permutation" (no identifier) while placing its corner frame.
 show(visual,[episode.q0;model.gripper],Parent=ax,Frames="off",PreservePlot=false);
+warning(quiet);
+corner = findall(ax.Parent,'Tag','CornerCoordinateFrame'); % It floats outside the axes in app layouts.
+if ~isempty(corner), set(findall(corner),'Visible','off'); end % Hidden, not deleted: the toolbox camera listener still uses it.
 hold(ax,'on'); grid(ax,'on'); axis(ax,'equal'); view(ax,45,25);
+reach = [episode.targets [0;0;0]]; % Fixed limits around base and targets keep the robot steady and large.
+xlim(ax,[min(reach(1,:))-0.35 max(reach(1,:))+0.35]); ylim(ax,[min(reach(2,:))-0.35 max(reach(2,:))+0.35]); zlim(ax,[0 1.15]);
+ax.CameraViewAngleMode = 'auto'; ax.CameraTargetMode = 'auto'; ax.CameraPositionMode = 'auto'; % show() leaves the camera manual, which overfills app layouts.
 xlabel(ax,'X (m)'); ylabel(ax,'Y (m)'); zlabel(ax,'Z (m)');
 trail = plot3(ax,episode.initialPosition(1),episode.initialPosition(2),episode.initialPosition(3), ...
     'LineWidth',1.5,'DisplayName','Recorded TCP path');
@@ -43,7 +50,7 @@ targets = episode.targets;
 markers = scatter3(ax,targets(1,:),targets(2,:),targets(3,:),80,'filled');
 labels = gobjects(1,size(targets,2));
 for k = 1:numel(labels)
-    labels(k) = text(ax,targets(1,k),targets(2,k),targets(3,k)," W"+k,'FontWeight','bold');
+    labels(k) = text(ax,targets(1,k),targets(2,k),targets(3,k)+0.03,"W"+k,'FontWeight','bold','FontSize',9);
 end
 replay = struct('n',n,'render',@renderFrame,'frame',@getFrame,'trace',episode.trace, ...
     'caseId',episode.caseId,'label',label,'close',@closeReplay,'figure',ownedFigure,'dt',cfg.dt);
@@ -74,13 +81,13 @@ renderFrame(0);
         set(trail,'XData',path(:,1),'YData',path(:,2),'ZData',path(:,3));
         colors = repmat([0.55 0.55 0.55],size(targets,2),1);
         for j = 1:numel(labels)
-            state = "pending";
-            if j<=frame.completed, state = "done"; colors(j,:) = [0.1 0.65 0.4];
-            elseif j==frame.active, state = "active"; colors(j,:) = [0.2 0.5 0.95]; end
-            labels(j).String = " W"+j+" "+state; % Text conveys state without colour.
+            state = "";   % Short text states, readable without colour.
+            if j<=frame.completed, state = " done"; colors(j,:) = [0.1 0.65 0.4];
+            elseif j==frame.active, state = " active"; colors(j,:) = [0.2 0.5 0.95]; end
+            labels(j).String = "W"+j+state;
         end
         markers.CData = colors;
-        title(ax,label+" | "+episode.caseId,'Interpreter','none');
+        if ~isempty(ownedFigure), title(ax,label+" | "+episode.caseId,'Interpreter','none'); end
         if ~isempty(caption) && isvalid(caption)
             caption.Text = compose('Step %d/%d | %.2f s | target W%d | distance %.4f m | dwell %d/%d | %s', ...
                 index,n,frame.time,frame.active,frame.distance,frame.dwell,cfg.holdSteps,frame.outcome);

@@ -1,0 +1,49 @@
+# TD3 workstation readiness pass, native R2026a visible session on run 3, 12 Dec 2026.
+# Start's uiconfirm was answered Cancel by a test-only stand-in kept outside the repository; no run was launched.
+# Screenshots: *-after.png in this folder.
+
+CHECKCODE scripts/td3/gui/td3_workstation.m 0
+CHECKCODE scripts/td3/gui/td3DataAdapter.m 0
+CHECKCODE scripts/td3/td3_replay.m 0
+EDIT Experiment name -> p3-app-check | draft now p3-app-check | [i] Draft updated. Selected run is unchanged. Check the diff before Start.
+EDIT Environment step budget -> 600 | draft now 600 | [i] Draft updated. Selected run is unchanged. Check the diff before Start.
+EDIT Run purpose -> smoke | draft now smoke | [i] Draft updated. Selected run is unchanged. Check the diff before Start.
+CONFIGTEXT 545 lines
+PREFLIGHT Backend preflight:
+MATLAB | pass | Release 2026a
+Reinforcement Learning Toolbox | pass | installed
+Deep Learning Toolbox | pass | installed
+Robotics System Toolbox | pass | installed
+RL licence | pass | available
+Spec | pass | smoke p3-app-check, 600 steps
+Seeds | pass | train 31/32/33, agent 401; 301 is not used
+Overrides | pass | 11 TD3 option(s), note: Ahmed: if not back by 10:00, run another trial while Claude weekly < 50% (12 Dec 2026, via Helios); run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7
+Reward | pass | TD3-only variant: progressPerMetre=50, waypoint=10
+Resume | pass | fresh run
+Monitor | pass | telemetry files only
+Files | pass | all present
+Output folder | pass | D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output
+Free disk | pass | 439.2 GB free
+FOOTER [i] Preflight finished. Review pass/warn/fail details. No run was launched.
+UICONFIRM reached at 3.6 s | Review proposed development configuration
+Name: p3-app-check | mode: smoke
+Budget: 600 environment steps | checkpoint every 10000 steps
+Trace every 20 episodes | monitor: false
+TD3 option overrides: {"ExplorationStd":0.003,"ExplorationStdMin":0.001,"ExplorationStdDecay":1E-5,"TargetSmoothStd":0.002,"TargetSmoothStdMin":0.002,"TargetSmoothLimit":0.005,"ActorLearnRate":0.0003,"CriticLearnRate":0.0003,"ExperienceBufferLength":1.0E+6,"NumWarmStartSteps":2000,"ActorL2Regularization":0}
+TD3 reward overrides: {"progressPerMetre":50,"waypoint":10}
+Checkpoint source: 
+Recorded approval note: Ahmed: if not back by 10:00, run another trial while Claude weekly < 50% (12 Dec 2026, via Helios); run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7
+Start checks preflight, then launches a background MATLAB worker.
+[!] TD3 reward variant: returns differ from the shared SAC reward scale.
+START_CONFIRM returned at 15.2 s; runs before 33 after 33 | footer [i] Preflight finished. Review pass/warn/fail details. No run was launched.
+REPLAY Noisy training | episode 1360 | 33-003, 114 steps
+PLAYBACK reached step 60 after 3.01 s wall (real time = 60 steps)
+COMPARE td3-dev-20261212-100303-651 vs td3-smoke-20261212-145332-312
+CASES 10 rows, columns Case (td3-eval-20261212-144122-614), Success (1/0), Waypoints reached, Termination, Final error (m), Mean increment (rad), Simulated time (s), Return
+TIMERS before close 2 after 0
+
+# Separate batch session:
+GUI_SELFCHECK td3_gui_selfcheck(pwd,false) PASS
+REPLAY_SELFCHECK run 3 episode 1360 PASS
+REPLAY_SELFCHECK td3-eval-20261212-144122-614 case 201-001 PASS
+TIMERS 0

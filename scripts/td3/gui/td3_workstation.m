@@ -14,11 +14,14 @@ fig = uifigure('Name','MCT464 | TD3 workstation','Position',[80 60 1280 860], ..
     'Visible',visible,'CloseRequestFcn',@closeApp);
 main = uigridlayout(fig,[4 1]);
 main.RowHeight = {44,48,'1x',42}; main.Padding = [14 10 14 10];
-header = uigridlayout(main,[1 6]);
-header.ColumnWidth = {48,'1x',90,130,130,100}; header.Padding = [0 0 0 0];
+header = uigridlayout(main,[1 8]);
+header.ColumnWidth = {36,'1x',80,170,80,100,100,70}; header.Padding = [0 0 0 0];
 uilabel(header,'Text','Run','FontWeight','bold');
 runChoice = uidropdown(header,'Items',{'No run yet'},'ItemsData',{''}, ...
     'ValueChangedFcn',@refresh);
+uilabel(header,'Text','Checkpoint','FontWeight','bold','HorizontalAlignment','right');
+checkpointChoice = uidropdown(header,'Items',{'No checkpoint yet'},'ItemsData',{''},'Enable','off', ...
+    'Tooltip','Used by Prepare checkpoint continuation (Train) and Evaluate. Empty evaluates policy.mat.');
 uibutton(header,'Text','Refresh','ButtonPushedFcn',@refresh);
 uilabel(header,'Text','Settings detail');
 level = uidropdown(header,'Items',{'Basic','Advanced'},'ValueChangedFcn',@showSettings);
@@ -36,7 +39,7 @@ footer = uilabel(main,'Text','[i] Draft changes do not alter an active run. Fina
 
 % Configure: the selected row's full help is always readable beside its value.
 cg = uigridlayout(configure,[6 2]);
-cg.RowHeight = {38,50,'1x',150,40,78}; cg.ColumnWidth = {'3x','2x'};
+cg.RowHeight = {38,40,'2x','1x',40,36}; cg.ColumnWidth = {'2x','1x'};
 presets = uigridlayout(cg,[1 3]); presets.Layout.Column = [1 2];
 presets.ColumnWidth = {110,'1x',150}; presets.Padding = [0 0 0 0];
 uilabel(presets,'Text','Draft preset');
@@ -45,8 +48,8 @@ presetChoice = uidropdown(presets,'Items',{'baseline-defaults','dev-tuned-v1','d
 uibutton(presets,'Text','Load preset into draft','ButtonPushedFcn',@loadPreset);
 note = uilabel(cg,'Text','[i] Loading a preset only changes the draft. Select a setting for meaning, reason and range.', ...
     'WordWrap','on'); note.Layout.Column = [1 2];
-settingsTable = uitable(cg,'ColumnName',{'Setting','Draft / override','Inspected value','Units','Inspected source'}, ...
-    'ColumnEditable',[false true false false false],'RowName',{}, ...
+settingsTable = uitable(cg,'ColumnName',{'Setting','Draft (edit)','Inspected value','Units'}, ...
+    'ColumnEditable',[false true false false],'RowName',{},'ColumnWidth',{175,150,'1x',160}, ...
     'CellSelectionCallback',@settingHelp,'CellEditCallback',@editSetting);
 settingsHelp = uitextarea(cg,'Editable','off');
 configText = uitextarea(cg,'Editable','off'); configText.Layout.Column = [1 2];
@@ -77,12 +80,13 @@ phaseChoice = uidropdown(phasePanel,'Items',cellstr(string({cards.phases.title})
     'ValueChangedFcn',@showPhase);
 phaseText = uitextarea(phasePanel,'Editable','off'); phaseText.Layout.Column = [1 2];
 
-og = uigridlayout(observe,[5 2]); og.RowHeight = {52,34,'2x',44,'1x'};
+og = uigridlayout(observe,[5 2]); og.RowHeight = {30,34,'1x',40,150}; og.ColumnWidth = {'1x','1x'};
 observationNote = uilabel(og,'Text','[i] Saved traces only. Playback does not pause learning.', ...
     'WordWrap','on'); observationNote.Layout.Column = [1 2];
 replayChoice = uidropdown(og,'Items',{'No saved trace yet'},'ItemsData',0,'Enable','off');
 replayButton = uibutton(og,'Text','Load saved trace','Enable','off','ButtonPushedFcn',@replayRun);
-replayAxes = uiaxes(og); emptyAxes(replayAxes,'Saved Panda replay','No saved trace yet');
+replayPanel = uipanel(og,'BorderType','none'); % Holds the 3D view: show() takes the axes out of grid sizing.
+replayAxes = uiaxes(replayPanel,'Units','normalized','OuterPosition',[0 0 1 1]); emptyAxes(replayAxes,'Saved Panda replay','No saved trace yet');
 traceAxes = uiaxes(og); emptyAxes(traceAxes,'Recorded trace','No saved trace yet');
 transport = uigridlayout(og,[1 6]); transport.Layout.Column = [1 2];
 transport.ColumnWidth = {90,60,60,60,'1x',180}; transport.Padding = [0 0 0 0];
@@ -94,9 +98,8 @@ scrub = uislider(transport,'Limits',[0 1],'Enable','off','ValueChangedFcn',@(s,e
 traceMetric = uidropdown(transport,'Items',{'Error (m)','Dwell (intervals)','Applied increments (rad)','Requested increments (rad)'}, ...
     'Enable','off','ValueChangedFcn',@plotTrace);
 frameText = uitextarea(og,'Editable','off','Value',{'No recorded case yet.'});
-checkpointPanel = uigridlayout(og,[2 1]); checkpointPanel.RowHeight = {30,'1x'};
-checkpointChoice = uidropdown(checkpointPanel,'Items',{'No checkpoint yet'},'ItemsData',{''},'Enable','off');
-uitextarea(checkpointPanel,'Editable','off','Value',checkpointLines());
+uitextarea(og,'Editable','off','Value',["About checkpoints (choose one in the header):"; checkpointLines()]);
+cursor = gobjects(0); playClock = []; playFrom = 0;
 
 dg = uigridlayout(diagnose,[4 2]); dg.RowHeight = {48,34,'1x',170}; dg.ColumnWidth = {'1x','2x'};
 diagnosticNote = uilabel(dg,'Text',string(cards.notice),'WordWrap','on'); diagnosticNote.Layout.Column = [1 2];
@@ -120,16 +123,20 @@ decisionText = uitextarea(pg,'Editable','off','Value', ...
     'Use fresh matched seeds/budgets; label checkpoint reuse as warm-start unless exact continuation is verified.', ...
     'A persisted decision log awaits backend support.'}); decisionText.Layout.Column = [1 2];
 
-eg = uigridlayout(evaluate,[5 2]); eg.RowHeight = {65,44,44,'1x',70};
+eg = uigridlayout(evaluate,[6 2]); eg.RowHeight = {40,44,30,130,'1x',40};
 evaluationNote = uilabel(eg,'Text','[i] Development evaluation uses a frozen greedy policy: no learning or exploration. Final assessment (seed 301) stays locked.', ...
     'WordWrap','on'); evaluationNote.Layout.Column = [1 2];
 evalButton = uibutton(eg,'Text','Evaluate development cases','Enable','off','ButtonPushedFcn',@evaluateRun);
 exportButton = uibutton(eg,'Text','Export recorded evidence','Enable','off','ButtonPushedFcn',@exportRun);
 uilabel(eg,'Text','Final assessment: locked','FontWeight','bold');
 uilabel(eg,'Text','Ahmed approval and Nyx review required.','WordWrap','on');
-evaluationTable = uitable(eg,'ColumnName',{'Evidence','Availability'},'RowName',{}); evaluationTable.Layout.Column = [1 2];
+evaluationTable = uitable(eg,'ColumnName',{'Evidence','Availability'},'RowName',{}, ...
+    'CellSelectionCallback',@(s,e) showCases(e.Indices)); evaluationTable.Layout.Column = [1 2];
+caseTable = uitable(eg,'ColumnName',{'Cases'},'Data',{'Select an evaluation above to list its cases.'},'RowName',{});
+caseTable.Layout.Column = [1 2];
 evaluationFooter = uilabel(eg,'Text','No evaluation yet. Exports must include real case IDs, source/config provenance, failures and units.', ...
     'WordWrap','on'); evaluationFooter.Layout.Column = [1 2];
+caseKey = ""; compareKey = "";
 
 showSettings(); showPhase(); filterCards(""); refresh();
 playback = timer('ExecutionMode','fixedSpacing','Period',0.05,'BusyMode','drop', ...
@@ -140,7 +147,9 @@ fig.UserData = struct('root',root,'timer',poller,'tabs',tabs,'settings',settings
     'search',searchBox,'symptoms',symptoms,'status',status,'runChoice',runChoice, ...
     'level',level,'startButton',startButton,'stopButton',stopButton, ...
     'presetChoice',presetChoice,'loadPreset',@loadPreset,'playback',playback,'replayChoice',replayChoice, ...
-    'replayButton',replayButton,'scrub',scrub,'playButton',playButton);
+    'replayButton',replayButton,'scrub',scrub,'playButton',playButton,'validateButton',validateButton, ...
+    'configText',configText,'footer',footer,'compareA',compareA,'compareB',compareB,'caseTable',caseTable, ...
+    'evaluationTable',evaluationTable,'checkpointChoice',checkpointChoice,'frameText',frameText);
 start(poller);
 
     function refresh(varargin)
@@ -157,7 +166,7 @@ start(poller);
                 note.Text = note.Text+" [!] Draft uses a TD3-only reward variant; returns differ from the shared SAC scale.";
             end
             status.Text = "[i] " + string(detail.state) + " | " + string(snapshot.reason);
-            trainMessage.Text = "[i] " + string(detail.reason);
+            trainMessage.Text = string(detail.reason); if ~startsWith(trainMessage.Text,"["), trainMessage.Text = "[i] "+trainMessage.Text; end
             metrics.Data = detail.summary;
             configText.Value = configLines();
             setCapability(startButton,'start'); setCapability(stopButton,'stop');
@@ -169,7 +178,7 @@ start(poller);
             else
                 old = string(checkpointChoice.Value); checkpointChoice.Items = cellstr(detail.checkpoints);
                 checkpointChoice.ItemsData = cellstr(detail.checkpoints); checkpointChoice.Enable = 'on';
-                if ismember(old,detail.checkpoints), checkpointChoice.Value = char(old); end
+                if ismember(old,detail.checkpoints), checkpointChoice.Value = char(old); else, checkpointChoice.Value = checkpointChoice.ItemsData{end}; end
             end
             resumeButton.Enable = onOff(snapshot.capabilities.resume && ~isempty(detail.checkpoints));
             resumeButton.Tooltip = 'Prepares the complete saved spec and checkpoint path for review; Start still runs preflight. No exact continuation claim.';
@@ -191,12 +200,25 @@ start(poller);
                 returnAxes.Visible = 'on'; xlabel(returnAxes,'Environment steps'); ylabel(returnAxes,'Episode return (reward sum)');
             end
             if isempty(detail.evaluations)
-                evaluationTable.Data = {'Development evaluation','No evaluation yet'};
+                evaluationTable.ColumnName = {'Evidence','Availability'};
+                evaluationTable.Data = {'Development evaluation','No evaluation of this run yet'};
+                caseTable.ColumnName = {'Cases'}; caseTable.Data = {'No evaluation selected.'}; caseKey = "";
+                evaluationFooter.Text = 'No evaluation of this run yet. Choose a checkpoint in the header, then Evaluate development cases.';
             else
                 evaluationTable.Data = detail.evaluations;
                 evaluationTable.ColumnName = detail.evaluations.Properties.VariableNames;
+                if ~ismember(caseKey,detail.evaluationFolders), showCases([1 1]); end
+                evaluationFooter.Text = sprintf(['%d evaluation(s) of this run, newest first. Click a row to list its cases; ' ...
+                    'replay any case in Observe (Greedy frozen entries). Export has no API yet.'],numel(detail.evaluationFolders));
             end
-            showComparison();
+            if isempty(compareA.Value), compareA.Value = runChoice.Value; end
+            if isempty(compareB.Value)
+                others = setdiff(string(compareB.ItemsData),["" string(compareA.Value)],'stable');
+                if ~isempty(others), compareB.Value = char(others(1)); end
+            end
+            fromTimer = ~isempty(varargin) && isa(varargin{1},'timer');
+            showComparison(~fromTimer);
+            if ~fromTimer && strcmp(symptoms.Enable,'on'), showDiagnostic(); end
         catch err
             status.Text = "[!] Refresh failed: " + string(err.message);
             for button = [startButton stopButton resumeButton replayButton evalButton exportButton]
@@ -240,12 +262,12 @@ start(poller);
 
     function showSettings(varargin)
         settingRows = find(strcmp({cards.settings.level},'basic') | strcmp(level.Value,'Advanced'));
-        data = cell(numel(settingRows),5);
+        data = cell(numel(settingRows),4);
         for row = 1:numel(settingRows)
             setting = cards.settings(settingRows(row));
             proposed = draftValue(string(setting.id)); actual = "Unavailable";
             if isfield(detail.config,setting.id), actual = valueText(detail.config.(setting.id)); end
-            data(row,:) = {setting.label,char(proposed),char(actual),setting.units,char(detail.configSource)};
+            data(row,:) = {setting.label,char(proposed),char(actual),setting.units};
         end
         settingsTable.Data = data;
         settingHelp([],struct('Indices',[1 1]));
@@ -389,21 +411,37 @@ start(poller);
         end
     end
 
+    function showCases(indices)
+        if isempty(indices) || isempty(detail.evaluationFolders), return; end
+        folder = detail.evaluationFolders(indices(1,1));
+        rows = td3DataAdapter("evalcases",root,folder); caseKey = folder;
+        [~,name] = fileparts(folder);
+        if isempty(rows)
+            caseTable.ColumnName = {'Cases'}; caseTable.Data = {char("No readable cases in "+name)};
+        else
+            names = rows.Properties.VariableNames; names{1} = char("Case ("+name+")");
+            caseTable.ColumnName = names;
+            caseTable.Data = rows;
+        end
+    end
     function showComparison(varargin)
         if isempty(compareA.Value) || isempty(compareB.Value)
-            comparisonText.Value = {'No runs to compare yet.'}; return;
+            comparisonText.Value = {'Choose run A and run B above to compare their recorded configurations and metrics.'}; return;
         end
+        key = string(compareA.Value)+"|"+string(compareB.Value);
+        if isscalar(varargin) && islogical(varargin{1}) && ~varargin{1} && key==compareKey, return; end % Polling: only a new pair recomputes.
+        compareKey = key;
         a = td3DataAdapter("detail",root,string(compareA.Value));
         b = td3DataAdapter("detail",root,string(compareB.Value));
         lines = ["A: "+string(compareA.Value); "B: "+string(compareB.Value)];
         if strcmp(compareA.Value,compareB.Value), lines(end+1) = "[i] Select two different runs for a comparison."; end
-        fields = union(fieldnames(a.config),fieldnames(b.config)); differences = 0;
-        for index = 1:numel(fields)
-            key = fields{index}; av = "<absent>"; bv = av;
-            if isfield(a.config,key), av = string(jsonencode(a.config.(key))); end
-            if isfield(b.config,key), bv = string(jsonencode(b.config.(key))); end
+        [pa,ta] = leaves(a.config,""); [pb,tb] = leaves(b.config,""); differences = 0;
+        for leaf = union(pa,pb,'stable').' % Leaf settings, so one changed option is one line.
+            av = "<absent>"; bv = av;
+            if any(pa==leaf), av = ta(find(pa==leaf,1)); end
+            if any(pb==leaf), bv = tb(find(pb==leaf,1)); end
             if av ~= bv
-                lines(end+1) = string(key)+": "+av+" -> "+bv; differences = differences+1; %#ok<AGROW>
+                lines(end+1) = leaf+": "+av+" -> "+bv; differences = differences+1; %#ok<AGROW>
             end
         end
         if differences == 0, lines(end+1) = "No recorded configuration differences."; end
@@ -475,13 +513,13 @@ start(poller);
         try
             releaseReplay();
             item = detail.replays(replayChoice.Value);
-            replay = td3DataAdapter("replay",root,item,replayAxes);
+            replay = td3DataAdapter("replay",root,item,replayAxes); title(replayAxes,"");
             replayKey = string(runChoice.Value); replayIndex = 0;
             scrub.Limits = [0 max(1,replay.n)]; playback.Period = replay.dt;
             for control = [playButton resetButton backButton stepButton], control.Enable = 'on'; end
             scrub.Enable = 'on'; traceMetric.Enable = 'on';
-            observationNote.Text = "[i] "+replay.label+" | "+replay.caseId+". Playback never pauses training.";
-            seek(0);
+            observationNote.Text = "[i] "+replay.label+" | "+replay.caseId+". Playback runs at real time and never pauses training.";
+            seek(0); plotTrace();
         catch err
             releaseReplay(); footer.Text = "[!] "+string(err.message);
         end
@@ -498,16 +536,22 @@ start(poller);
         if isempty(replay), return; end
         replay.render(index); replayIndex = index; scrub.Value = index;
         frame = replay.frame(index);
-        frameText.Value = {char(replay.label); char("Case: "+replay.caseId); ...
-            char(compose('Step %d/%d | simulated time %.2f s',index,replay.n,frame.time)); ...
-            char(compose('Pose target W%d | distance %.5f m | dwell %d intervals',frame.active,frame.distance,frame.dwell)); ...
-            char("Reward target: "+valueText(frame.rewardTarget)+" | recorded error (m): "+valueText(frame.recordedErrorM)); ...
-            char("Applied increments (rad): "+valueText(frame.increment)); ...
-            char("Reward: "+frame.reward+" | outcome: "+frame.outcome+" | reason: "+frame.reason); ...
+        state = strings(1,4);
+        for j = 1:4
+            state(j) = "W"+j+" pending";
+            if j<=frame.completed, state(j) = "W"+j+" done"; elseif j==frame.active, state(j) = "W"+j+" active"; end
+        end
+        frameText.Value = {char(compose('Step %d/%d | simulated time %.2f s | %s',index,replay.n,frame.time,replay.caseId)); ...
+            char(strjoin(state,", ")); ...
+            char(compose('Pose target W%d | distance %.4f m | dwell %d intervals',frame.active,frame.distance,frame.dwell)); ...
+            char("Reward target waypoint: "+numbers(frame.rewardTarget)+" | recorded error: "+numbers(frame.recordedErrorM)+" m"); ...
+            char("Applied increments (rad): "+numbers(frame.increment)); ...
+            char("Reward: "+numbers(frame.reward)+" | outcome: "+frame.outcome+reasonText(frame.reason)); ...
             'Requested training actions already include MATLAB clipping; pre-clip exploration noise is unavailable.'};
-        plotTrace();
+        if ~isempty(cursor) && isvalid(cursor), cursor.Value = index; end
     end
     function plotTrace(varargin)
+        % Drawn once per trace or metric; playback only moves the cursor.
         if isempty(replay), return; end
         t = replay.trace; metric = string(traceMetric.Value);
         if metric=="Error (m)"
@@ -525,18 +569,21 @@ start(poller);
         title(traceAxes,'Recorded trace');
         if size(values,2)==7, legend(traceAxes,cellstr(compose("Joint %d",1:7)),'Location','best');
         else, legend(traceAxes,'off'); end
-        xline(traceAxes,replayIndex,':','Playback');
+        cursor = xline(traceAxes,replayIndex,':','Playback');
     end
     function togglePlay(varargin)
         if isempty(replay), return; end
         if strcmp(playback.Running,'on'), pauseReplay(); return; end
         if replayIndex>=replay.n, renderReplay(0); end
+        playFrom = replayIndex; playClock = tic;
         playButton.Text = 'Pause'; start(playback);
     end
     function playTick(varargin)
+        % Real-time pace: show the step due at this wall time, skipping frames the renderer cannot keep up with.
         if isempty(replay) || replayIndex>=replay.n, pauseReplay(); return; end
         try
-            renderReplay(replayIndex+1);
+            due = min(replay.n,playFrom+floor(toc(playClock)/replay.dt));
+            if due>replayIndex, renderReplay(due); end
         catch err
             pauseReplay(); footer.Text = "[!] Playback: "+string(err.message);
         end
@@ -585,7 +632,7 @@ if condition, value = 'on'; else, value = 'off'; end
 end
 
 function emptyAxes(ax,heading,message)
-cla(ax); title(ax,heading); ax.XTick = []; ax.YTick = [];
+cla(ax); view(ax,2); title(ax,heading); xlabel(ax,''); ylabel(ax,''); zlabel(ax,''); ax.XTick = []; ax.YTick = [];
 xlim(ax,[0 1]); ylim(ax,[0 1]);
 text(ax,0.5,0.5,message,'HorizontalAlignment','center','Units','normalized');
 end
@@ -595,10 +642,38 @@ if ischar(value) || (isstring(value) && isscalar(value)), text = string(value);
 else, text = string(jsonencode(value)); end
 end
 
+function text = numbers(value)
+% Recorded values at display precision; the trace files keep full precision.
+if isempty(value), text = "none"; return; end
+text = strjoin(compose("%.4g",double(value)),", ");
+if numel(value)>1, text = "["+text+"]"; end
+end
+
 function setTelemetry(control,rows,message)
 if isempty(rows)
     control.ColumnName = {'Availability'}; control.Data = {message};
 else
     control.ColumnName = rows.Properties.VariableNames; control.Data = rows;
+end
+end
+
+function text = reasonText(value)
+% Termination reason only when the trace records one.
+text = strtrim(strjoin(string(value)," "));
+if text~="", text = " | reason: "+text; end
+end
+
+function [paths,texts] = leaves(value,prefix)
+% Flatten recorded settings to dotted leaf paths with display text.
+paths = strings(0,1); texts = strings(0,1);
+if isstruct(value) && isscalar(value) && ~isempty(fieldnames(value))
+    for name = string(fieldnames(value)).'
+        child = name; if prefix~="", child = prefix+"."+name; end
+        [p,t] = leaves(value.(name),child); paths = [paths; p]; texts = [texts; t]; %#ok<AGROW>
+    end
+elseif isnumeric(value) && ~isempty(value)
+    paths = prefix; texts = numbers(value);
+else
+    paths = prefix; texts = string(jsonencode(value));
 end
 end

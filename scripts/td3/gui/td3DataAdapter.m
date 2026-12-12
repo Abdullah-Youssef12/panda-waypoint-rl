@@ -46,7 +46,7 @@ switch action
         data = struct('state',"No run yet",'summary',{{'Status','No run yet'}}, ...
             'config',struct(),'configSource',"No inspected options yet",'spec',struct(), ...
             'episodes',table(),'learning',table(),'events',table(),'checkpoints',strings(0,1), ...
-            'replays',struct('label',{},'source',{},'which',{}),'evaluations',table(), ...
+            'replays',struct('label',{},'source',{},'which',{}),'evaluations',table(),'evaluationFolders',strings(0,1), ...
             'reason',"No run yet. Select a saved run or prepare a draft.");
         inspected = readJson(fullfile(root,'docs','td3','evidence','gate0','td3-options.json'),"");
         if isfield(inspected,'options')
@@ -114,7 +114,7 @@ switch action
             if ~isempty(ck) && ismember('id',ck.Properties.VariableNames), data.checkpoints = string(ck.id); end
         end
         data.replays = savedReplays(folder);
-        data.evaluations = runEvaluations(root,folder);
+        [data.evaluations,data.evaluationFolders] = runEvaluations(root,folder);
     case "validate"
         data = td3ValidateDraft(varargin{1});
         if isempty(data) && hasFunction(root,'td3RunSpec')
@@ -159,6 +159,8 @@ switch action
         prepareBackend(root); folder = runFolder(root,string(varargin{1}));
         evalDir = td3_evaluate_launch(string(folder),string(varargin{2}));
         data = "Evaluation started: "+string(evalDir)+". It is listed below when finished; this is not completion.";
+    case "evalcases"
+        data = evaluationCases(string(varargin{1}));
     case "replay"
         prepareBackend(root); item = varargin{1};
         data = td3_replay(string(item.source),item.which,Parent=varargin{2});
@@ -347,7 +349,7 @@ mapping = {'stage','Curriculum stage','';'globalSteps','Global environment steps
 for k = 1:size(mapping,1)
     if isfield(state,mapping{k,1})
         value = state.(mapping{k,1});
-        if isempty(value) || (isnumeric(value) && any(~isfinite(value),'all')), value = "Unavailable"; else, value = string(jsonencode(value)); end
+        if isempty(value) || (isnumeric(value) && any(~isfinite(value),'all')), value = "Unavailable"; else, value = numText(value); end
         summary(end+1,:) = {mapping{k,2},char(value+" "+mapping{k,3})}; %#ok<AGROW>
     end
 end
@@ -359,7 +361,7 @@ if isfield(state,'recent') && isstruct(state.recent)
     for k = 1:size(names,1)
         if ~isfield(state.recent,names{k,1}), continue; end
         value = state.recent.(names{k,1});
-        if isempty(value), text = "Unavailable (no window yet)"; else, text = string(jsonencode(value)); end
+        if isempty(value), text = "Unavailable (no window yet)"; else, text = numText(value); end
         summary(end+1,:) = {['Recent ' names{k,2}],char(text)}; %#ok<AGROW>
     end
 end
@@ -379,9 +381,9 @@ addpath(fullfile(root,'config')); addpath(genpath(fullfile(root,'src')));
 addpath(fullfile(root,'scripts','td3')); addpath(fullfile(root,'scripts','visualization'));
 end
 
-function rows = runEvaluations(root,folder)
+function [rows,folders] = runEvaluations(root,folder)
 % This run's evaluations from td3_list_evals (sibling output/td3-eval-*), newest first; empty if none.
-rows = table();
+rows = table(); folders = strings(0,1);
 if ~hasFunction(root,'td3_list_evals'), return; end
 [~,id] = fileparts(folder);
 try
@@ -392,5 +394,38 @@ end
 evals = evals(evals.RunId==string(id),:);
 if ~isempty(evals)
     rows = evals(:,{'EvalId','Status','Checkpoint','Successes','Cases','Waypoints','MedianFinalErrorM','Message'});
+    rows = convertvars(rows,@isnumeric,@(x) arrayfun(@numText,x));
+    rows.Properties.VariableNames = {'Evaluation','Status','Checkpoint','Successes','Cases','Waypoints','Median final error (m)','Message'};
+    folders = string(evals.Folder);
 end
+end
+
+function rows = evaluationCases(evalDir)
+% Per-case results of one saved development evaluation, display-formatted.
+rows = readCsv(fullfile(evalDir,'episodes.csv'));
+if isempty(rows) || ~ismember('CaseId',rows.Properties.VariableNames), rows = table(); return; end
+if ismember('Controller',rows.Properties.VariableNames), rows = rows(rows.Controller=="TD3",:); end
+keep = intersect({'CaseId','Success','Waypoints','Termination','FinalErrorM','MeanIncrementRad','SimulatedSeconds','Return'}, ...
+    rows.Properties.VariableNames,'stable');
+rows = convertvars(rows(:,keep),@isnumeric,@(x) arrayfun(@numText,x));
+headings = dictionary(["CaseId" "Success" "Waypoints" "Termination" "FinalErrorM" "MeanIncrementRad" "SimulatedSeconds" "Return"], ...
+    ["Case" "Success (1/0)" "Waypoints reached" "Termination" "Final error (m)" "Mean increment (rad)" "Simulated time (s)" "Return"]);
+rows.Properties.VariableNames = cellstr(headings(string(keep)));
+end
+
+function text = numText(value)
+% Readable numbers: integers as is, others to 4 significant digits (whole units at 1000 or more).
+if ~isnumeric(value) || isempty(value), text = string(jsonencode(value)); return; end
+parts = strings(1,numel(value));
+for k = 1:numel(value)
+    v = double(value(k));
+    if ~isfinite(v) || v==round(v)
+        parts(k) = string(v);
+    elseif abs(v)>=1000
+        parts(k) = sprintf('%.0f',v);
+    else
+        parts(k) = sprintf('%.4g',v);
+    end
+end
+text = strjoin(parts,", "); if numel(value)>1, text = "["+text+"]"; end
 end
