@@ -41,12 +41,12 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   plots/stage-<n>.png, plots/learning.png                                          [G1]
   checkpoints/manifest.json                                                        [G2]
   checkpoints/<checkpointId>/agent.mat, checkpoint.json                            [G2]
-  evaluations/index.csv    one row per evaluated checkpoint                        [G3]
-  evaluations/<checkpointId>-greedy/   one frozen evaluation                       [G3]
   policy.mat               final agent + metadata; ONLY when status = completed    [G1]
   metadata.json            provenance (commit, dirty tree, shared-source hash)     [G1]
   STOP_REQUEST             created by the app to ask for a safe stop               [G2]
-  run.lock                 pid of the one MATLAB process writing this run          [G1]
+  run.lock                 pid of the one MATLAB process writing this run; created atomically, never taken over [G1]
+  source/                  copies of the TD3 code and config at start, git status and uncommitted diff
+  emergency/               only after a training error: agent.mat + emergency.json, NOT resumable
   worker.log               console of a background run (td3_launch only)           [G2]
 ```
 
@@ -73,10 +73,13 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   "rewardOverrides": { },
   "sharedReward": { "...": "projectConfig().reward, for comparison" },
   "rewardDiffersFromShared": false,
-  "resume": { "kind": "fresh | resume | warm-start", "from": "<checkpoint folder>", "fromRun": "<run id>", "fromGlobalSteps": 0, "missing": ["what was not restored, in words"] },
+  "resume": { "kind": "fresh | resume | continue-nonexact | warm-start", "from": "<checkpoint folder>", "fromRun": "<run id>", "fromGlobalSteps": 0, "parent": { "checkpoint": "ckpt-…", "kind": "periodic | stage-end | stop", "stage": 2, "stageUsed": [0,0,0], "globalSteps": 0, "episode": 0, "learnCallsTotal": 0, "criticGradientStepsTotal": 0, "actorGradientStepsTotal": 0 }, "notes": ["why this kind"], "missing": ["what was not restored, in words"] },
   "monitor": false,
   "matlab": "26.1.0.3346908 (R2026a) Update 5",
-  "computer": "PCWIN64", "processor": "...", "cores": 20
+  "computer": "PCWIN64", "processor": "...", "cores": 20,
+  "sharedSource": "<sha256 of the shared task code>",
+  "source": { "td3Digest": "<sha256 of src/td3, scripts/td3, tests/td3 and projectConfig.m>", "files": [{"path","sha256"}], "gitCommit": "...", "gitDirty": true },
+  "caseDigest": { "stage1": "<sha256 of that stage's cases>", "...": "one per stage started" }
 }
 ```
 
@@ -148,7 +151,7 @@ One row per episode, aligned with `episodes.csv` by `Episode`. All values come f
 |---|---|
 | Episode, GlobalStep | as above |
 | LearnCalls | learn calls that finished since the previous row |
-| LearnCallsTotal | cumulative learn calls over the whole run. MATLAB restarts `AgentLearnCount` at every `train()` call (one per stage); the backend adds the earlier stages, and a resumed run starts from the checkpoint total |
+| LearnCallsTotal | cumulative learn calls over the whole run. MATLAB restarts `AgentLearnCount` at every `train()` call (one per stage); the backend adds the earlier stages, and a `resume` or `continue-nonexact` run starts from the checkpoint total |
 | CriticGradientStepsTotal, ActorGradientStepsTotal | cumulative over the whole run, summed the same way |
 | CriticLoss1, CriticLoss2 | mean over this row's learn calls; mean-squared TD error, return² |
 | ActorLoss | mean over this row's learn calls that updated the actor; NaN if none. Equal to −mean Q(s, π(s)), return units |
@@ -162,7 +165,7 @@ One row per episode, aligned with `episodes.csv` by `Episode`. All values come f
 
 **Training traces:** `traces/ep-<episode 6 digits>.csv`. They're saved for every episode in smoke mode, for every `traceEvery`-th episode in dev mode, and always for the last episode of each stage. `traces/index.csv` lists them: `Episode, Stage, CaseId, File, Outcome, Steps, GlobalStep`.
 
-**Evaluation traces:** `evaluations/<id>/TD3-<caseId>.csv`. They're the unchanged 49-column `rolloutCase` trace, so `episodeFrame` and the replay read them directly.
+**Evaluation traces:** `output/td3-eval-<stamp>/TD3-<caseId>.csv` (a separate folder per evaluation, not inside the run). They're the unchanged 49-column `rolloutCase` trace, so `episodeFrame` and the replay read them directly.
 
 The first 49 columns of both trace kinds are identical (the `rolloutCase` layout):
 
@@ -190,7 +193,8 @@ checkpoints/
 
 - **When:** at the first episode boundary after each multiple of `checkpointEvery` global steps, at the end of every stage, and on a safe stop. No checkpoint is ever taken mid-episode.
 - **How:** written to `<id>.partial/`, reloaded and compared (the actor and critic learnables must be identical), then renamed to `<id>/`. Only then is `manifest.json` replaced (via `manifest.json.tmp`). A folder still ending in `.partial` is invalid and is never listed.
-- **Contents:** the agent is saved with `AgentOptions.InfoToSave` `ExperienceBuffer`, `Optimizer`, `Target` and `PolicyState` all set to true. Those are MATLAB's defaults set to false, so a default save would drop the replay buffer, the optimiser moments and the target networks. Also saved: the global RNG state at the boundary, stage, stage and global counters, episode count and learn counters. Exactly what reload preserves is tested in `GATE2.md`.
+- **Contents:** the agent is saved with `AgentOptions.InfoToSave` `ExperienceBuffer`, `Optimizer`, `Target` and `PolicyState` all set to true. Those are MATLAB's defaults set to false, so a default save would drop the replay buffer, the optimiser moments and the target networks. Also saved: the global RNG state at the boundary, stage, stage and global counters, episode count and learn counters, and (from 12 Dec 2026) the effective `configuration`, the `td3Digest` of the TD3 code and the `caseDigest` per stage. Exactly what reload preserves is tested in `GATE2.md`.
+- **After a training error** no checkpoint is written: the error can land between a step's counters and MATLAB storing that transition, so the last promoted checkpoint stays the resumable one. The agent is kept as `emergency/agent.mat` with `emergency.json` (`"resumable": false`), outside `checkpoints/` and the manifest; `td3LoadCheckpoint` refuses it.
 
 ```json
 {
@@ -233,8 +237,8 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | `s = td3_run_state(runDir)` | Reads `state.json` and adds `interrupted`, `stale`, `ageSeconds`, `checkpointAgeSeconds`, `stopFile` and `hasPolicy`. With no `state.json` it returns `status = "missing"`; with a damaged one, `status = "unreadable"` and the reason in `message` | instant | G1 |
 | `runs = td3_list_runs()` | Table of `output/td3-*` runs: `RunId, Mode, Name, Status, GlobalSteps, Budget, LastCheckpoint, StartedAt, Folder`, newest first. Status comes from `td3_run_state`, so it can be `interrupted` | instant | G1 |
 | `ck = td3_checkpoints(runDir)` | Table of the valid manifest entries | instant | G2 |
-| `evalDir = td3_evaluate(runDir, checkpointId)` | Frozen greedy rollouts on the 10 development cases (seed 201, stage-3 sampling). No exploration, no learning, no RNG or buffer changes in any run. `checkpointId = "final"` uses `policy.mat`. Writes `evaluations/<id>-greedy/` and appends to `evaluations/index.csv` | yes, ~1–2 min | G3 |
-| `fig = td3_replay(source, caseOrEpisode)` | MATLAB figure replay of an evaluation case (`source` = an evaluation folder) or a training trace (`source` = run folder, episode number). Same robot drawing and frame logic as `animate_episode`. No media files are written | returns the figure | G3 |
+| `evalDir = td3_evaluate(source)` | Frozen greedy rollouts on the 10 development cases (seed 201, stage-3 sampling, `evaluateCases`). `source` = a finished run folder (uses its `policy.mat`) or a checkpoint folder. Refuses a run whose config (with its reward overrides) or shared task code differs from today's (`td3CheckIdentity`). No exploration, no learning, nothing written into the run. Writes a new `output/td3-eval-<stamp>/` with `cases.mat`, the per-case traces, `episodes.csv`, `summary.csv` and `eval.json` (`td3-eval/1`, including `identity` with the run's and today's TD3 code digests) | yes, ~1–2 min | written; **native run pending** (first run: the frozen seed-201 evaluation of the 300k run) |
+| `replay = td3_replay(source, which, Parent=[])` | Owned by the GUI (Hephaestus): see the header of `scripts/td3/td3_replay.m`, which is authoritative. Reads saved traces only (an evaluation folder from `td3_evaluate`, case `which`); no rollouts, no media files | — | GUI side |
 
 ### Run spec fields (`td3RunSpec`)
 
@@ -249,10 +253,19 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | overrides | struct() | TD3-only agent options (allowed keys: `fieldnames(td3ApplyOverrides())`); empty = R2026a defaults |
 | rewardOverrides | struct() | TD3-only reward weights (allowed keys: `fieldnames(projectConfig().reward)`, finite and >= 0); applied to this run's copy of cfg only, never to projectConfig, the env code or SAC |
 | approvalNote | "" | required when overrides or rewardOverrides is not empty |
-| resumeFrom | "" | checkpoint folder, or a run folder (its latest checkpoint), to continue from (G2). Same mode, budget, overrides and rewardOverrides: `resume` (counters, curriculum position and RNG state restored; a new run folder). Anything else: `warm-start` (only the weights, buffer and optimiser carry over). `run.json` `resume.missing` lists what was not restored |
+| resumeFrom | "" | checkpoint folder, or a run folder (its latest checkpoint), to continue from, always into a new run folder. The kind follows `td3Continuation` (below); `td3_preflight` applies the same rule, so `td3_launch` can continue too. `run.json` `resume.notes` says why, `resume.missing` what was not restored, `resume.parent` the parent's own counters |
+
+### Continuation kinds (`td3Continuation`, 12 Dec 2026)
+
+| Kind | When | What carries on | What to call it in the UI |
+|---|---|---|---|
+| `resume` | stage-end checkpoint, same mode, budget, overrides, reward, config and TD3 code | weights, buffer, optimiser, counters, curriculum position, RNG; the next stage starts a new `train()` call exactly as an uninterrupted run does | "Resume (stage boundary)". Matched the uninterrupted run within 5e-8 in the Gate 2 short-defaults check only: not proven for every configuration |
+| `continue-nonexact` | same settings and config, but a mid-stage or stop checkpoint, or changed TD3 code | the same, but `train()` restarts inside the stage, so MATLAB's loop counters, noise and update phase differ (Gate 2: weight gap 0.166 from a mid-stage checkpoint) | "Continue (not exact)". Never "resume" |
+| `warm-start` | mode, budget, overrides or config differ, or the checkpoint records no config (made before 12 Dec 2026) | weights, buffer, optimiser; counters restart at stage 1; agent options are rebuilt from the R2026a defaults plus this spec's overrides (a removed override does not stay active) | "Warm start" |
+| refused | `rewardOverrides` (or the effective reward) differ from the parent's | nothing: the buffer would mix transitions scored with two rewards | preflight fails: start a fresh run |
 
 ### App rules this contract relies on
 
-- **One writer per run.** A run folder holding a `run.lock` whose pid is alive belongs to that process. The app never writes into a run folder except `STOP_REQUEST`.
+- **One writer per run.** The trainer creates `run.lock` atomically (create-if-absent); a second writer fails, and an existing lock, live or stale, is never taken over. A folder that already holds run data is refused: start a new run. The app never writes into a run folder except `STOP_REQUEST`.
 - **No numbers before files.** When a file is missing, show an empty state. Never estimate counters.
 - **No seed 301.** `td3_evaluate` only uses `cfg.tuningSeed` (201), and `td3_preflight` fails any spec that touches 301.

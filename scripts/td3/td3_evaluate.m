@@ -2,6 +2,8 @@ function evalDir = td3_evaluate(source)
 % Frozen greedy evaluation of a TD3 run or checkpoint on the 10 tuning-seed cases (cfg.tuningSeed).
 % Same cases and rollout as evaluate("tuning"). The final evaluation seed is never used here.
 % source: a finished run folder (its policy.mat) or a checkpoint folder.
+% Refuses a run whose config or shared task code differs from today's (td3CheckIdentity); the run's and
+% today's TD3 code digests are recorded in eval.json.
 arguments
     source (1,1) string
 end
@@ -14,6 +16,7 @@ else
     runDir = fileparts(fileparts(folder)); checkpoint = string(ck.id);
 end
 run = jsondecode(fileread(fullfile(runDir,"run.json")));
+identity = td3CheckIdentity(run);   % before anything is measured
 if isfield(run,"rewardOverrides")   % score with the reward the agent was trained on
     for key = string(fieldnames(run.rewardOverrides)).'
         cfg.reward.(key) = run.rewardOverrides.(key);
@@ -32,7 +35,7 @@ info = struct("schema","td3-eval/1","runId",run.runId,"runName",run.name,"source
     "reward",cfg.reward,"rewardDiffersFromShared",~isequal(cfg.reward,projectConfig().reward), ...
     "successes",sum(results.Success),"waypoints",sum(results.Waypoints), ...
     "jointLimits",sum(results.JointLimit),"collisions",sum(results.Collision), ...
-    "medianFinalErrorM",median(results.FinalErrorM),"sharedSource",sharedSourceFingerprint, ...
+    "medianFinalErrorM",median(results.FinalErrorM),"sharedSource",sharedSourceFingerprint,"identity",identity, ...
     "matlab",version,"createdAt",string(datetime("now","Format","yyyy-MM-dd'T'HH:mm:ss")));
 writelines(string(jsonencode(info,PrettyPrint=true)),fullfile(evalDir,"eval.json"))
 disp(summary)

@@ -1,5 +1,5 @@
 function checks = td3_preflight(spec)
-% Check that a TD3 run can start: software, paths, disk, seeds, budget and overrides.
+% Check that a TD3 run can start: software, paths, disk, seeds, budget, overrides and resume compatibility.
 arguments
     spec (1,1) struct
 end
@@ -35,7 +35,22 @@ for key = string(fieldnames(spec.rewardOverrides)).'
     rewardText = rewardText+", "+key+"="+spec.rewardOverrides.(key);
 end
 add("Reward",true,replace(rewardText,"shared cfg.reward, ","TD3-only variant: "),false)
-add("Resume",spec.resumeFrom=="","fresh run"+ternary(spec.resumeFrom=="",""," (resume arrives in Gate 2)"),false)
+if spec.resumeFrom==""
+    add("Resume",true,"fresh run",false)
+else
+    % The trainer's own rule (td3Continuation): a reward change or an unusable checkpoint fails here.
+    try
+        runCfg = cfg;
+        for key = string(fieldnames(spec.rewardOverrides)).'
+            runCfg.reward.(key) = spec.rewardOverrides.(key);
+        end
+        [~,ck] = td3LoadCheckpoint(spec.resumeFrom);
+        [kind,notes] = td3Continuation(ck,spec,runCfg,td3SourceSnapshot("").td3Digest);
+        add("Resume",true,kind+" from "+ck.runId+"/"+ck.id+join([""; notes(:)],"; "),false)
+    catch err
+        add("Resume",false,err.message,false)
+    end
+end
 add("Monitor",true,ternary(spec.monitor,"Training Monitor on","telemetry files only"),false)
 
 %% Paths and disk

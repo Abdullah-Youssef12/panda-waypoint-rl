@@ -6,6 +6,8 @@ ck = td3_checkpoints(fullRun);
 assert(height(ck)>=2,"Need at least two checkpoints")
 full = load(fullfile(fullRun,"policy.mat")).agent;
 spec = load(fullfile(fullRun,"spec.mat")).spec;
+made = jsondecode(fileread(fullfile(fullRun,"run.json")));
+assert(isfield(made,"source"),"Make fullRun with the current code: older runs record no config, so they only warm-start")
 
 %% 1. Reload keeps the buffer, optimiser and targets
 [a,c] = td3LoadCheckpoint(ck.File(1).replace("\agent.mat","").replace("/agent.mat",""));
@@ -34,6 +36,12 @@ for k = 1:height(ck)-1
     assert(ck.GlobalSteps(k)+sum(e2.Steps)==spec.budget,"Resumed run did not finish the budget")
     tail1 = e1.Return(e1.GlobalStep>ck.GlobalSteps(k));
     n = min(numel(tail1),height(e2));
+    % B2: only a stage-end checkpoint with unchanged TD3 code is "resume"; mid-stage or stop is non-exact.
+    c = load(fullfile(fileparts(ck.File(k)),"agent.mat"),"checkpoint").checkpoint;
+    boundary = c.stageUsed(c.stage)>=c.stageBudget(c.stage);
+    expected = ternary(boundary && string(c.td3Digest)==td3SourceSnapshot("").td3Digest,"resume","continue-nonexact");
+    assert(string(r.resume.kind)==expected,"%s continued as %s, expected %s",ck.Id(k),r.resume.kind,expected)
+    assert(r.resume.parent.globalSteps==ck.GlobalSteps(k),"Parent counters not kept apart")
     report.resume(end+1,:) = {ck.Id(k),r.resume.kind,gap(full,ra),max(abs(tail1(1:n)-e2.Return(1:n))),d};
 end
 disp(report.resume)
@@ -48,3 +56,7 @@ catch
 end
 end
 
+
+function out = ternary(c,a,b)
+if c, out = a; else, out = b; end
+end

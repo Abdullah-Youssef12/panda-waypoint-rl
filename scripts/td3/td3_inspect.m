@@ -57,3 +57,16 @@ if outFile~=""
 end
 end
 
+
+function d = describeApprox(a)
+% Class, learnable count and layer list of an actor or critic (restored from 190c98a).
+net = getModel(a);
+layers = strings(0,1);
+try
+    L = net.Layers;
+    layers = string(arrayfun(@(x) string(class(x))+":"+string(x.Name),L));
+catch
+end
+d = struct("class",class(a),"learnables",sum(cellfun(@numel,getLearnableParameters(a))), ...
+    "layers",strjoin(layers,"; "));
+end

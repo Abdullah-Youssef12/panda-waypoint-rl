@@ -1,6 +1,14 @@
-function out = td3ApplyOverrides(agent,overrides)
+function out = td3ApplyOverrides(agent,overrides,fromDefaults)
 % Apply approved TD3-only option overrides. With no arguments, list the allowed keys.
+% fromDefaults = true (warm-start): every allowed key not in overrides goes back to its R2026a
+% default (rlTD3AgentOptions), so a removed override does not stay active. Keys already at their
+% target value are left untouched.
 % Units: noise standard deviations and limits are in rad (the action unit).
+arguments
+    agent = []
+    overrides (1,1) struct = struct()
+    fromDefaults (1,1) logical = false
+end
 setters = struct( ...
     "ExplorationStd",@(a,v) setNoise(a,"ExplorationModel","StandardDeviation",v), ...
     "ExplorationStdMin",@(a,v) setNoise(a,"ExplorationModel","StandardDeviationMin",v), ...
@@ -23,6 +31,15 @@ if nargin==0
     out = setters;
     return
 end
+if fromDefaults
+    target = optionValues(rlTD3AgentOptions);
+    for key = string(fieldnames(overrides)).'
+        target.(key) = overrides.(key);
+    end
+    current = optionValues(agent.AgentOptions);
+    keys = string(fieldnames(target)).';
+    overrides = rmfield(target,keys(arrayfun(@(k) isequal(current.(k),target.(k)),keys)));
+end
 keys = string(fieldnames(overrides)).';
 for key = [keys(contains(keys,"Min")) keys(~contains(keys,"Min"))]   % minimums first, so a small std is not compared with the default minimum
     value = overrides.(key);
@@ -30,6 +47,19 @@ for key = [keys(contains(keys,"Min")) keys(~contains(keys,"Min"))]   % minimums 
     setters.(key)(agent,value);
 end
 out = agent;
+end
+
+function v = optionValues(o)
+% The value of every allowed key in an options object.
+e = o.ExplorationModel; t = o.TargetPolicySmoothModel;
+v = struct("ExplorationStd",e.StandardDeviation,"ExplorationStdMin",e.StandardDeviationMin, ...
+    "ExplorationStdDecay",e.StandardDeviationDecayRate,"TargetSmoothStd",t.StandardDeviation, ...
+    "TargetSmoothStdMin",t.StandardDeviationMin,"TargetSmoothLimit",t.UpperLimit, ...
+    "ActorLearnRate",o.ActorOptimizerOptions(1).LearnRate,"CriticLearnRate",o.CriticOptimizerOptions(1).LearnRate);
+for k = ["MiniBatchSize","ExperienceBufferLength","DiscountFactor","LearningFrequency", ...
+        "MaxMiniBatchPerEpoch","NumWarmStartSteps","PolicyUpdateFrequency","TargetUpdateFrequency","TargetSmoothFactor"]
+    v.(k) = o.(k);
+end
 end
 
 function setNoise(agent,model,field,value)

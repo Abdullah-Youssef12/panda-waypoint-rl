@@ -12,6 +12,11 @@ sharedReward = cfg.reward;
 for key = string(fieldnames(spec.rewardOverrides)).'
     cfg.reward.(key) = spec.rewardOverrides.(key);   % TD3-only reward variant, recorded in run.json
 end
+agent = [];
+if spec.resumeFrom~=""   % before any folder is made, so a refused continuation leaves nothing behind
+    [agent,ck,ckFolder] = td3LoadCheckpoint(spec.resumeFrom);
+    [continueKind,continueNotes] = td3Continuation(ck,spec,cfg,td3SourceSnapshot("").td3Digest);
+end
 
 %% 1. Own one run folder
 if options.RunFolder==""
@@ -20,26 +25,32 @@ else
     % Only a folder made by td3_launch for this spec and not yet used: old evidence is never overwritten.
     runDir = options.RunFolder;
     assert(isfile(fullfile(runDir,"spec.mat")),"td3:run","Not a launch-created run folder: %s",runDir)
-    assert(isequal(td3Revalidate(load(fullfile(runDir,"spec.mat")).spec),spec),"td3:run", ...
-        "The spec saved in %s differs from this spec",runDir)
-    used = ["run.json","episodes.csv","events.csv","policy.mat","STOP_REQUEST","checkpoints"];
-    used = used(arrayfun(@(f) isfile(fullfile(runDir,f)) || isfolder(fullfile(runDir,f)),used));
-    assert(isempty(used),"td3:run","Run folder %s already holds run data (%s); start a new run",runDir,join(used,", "))
 end
 [~,runId] = fileparts(runDir);
-if ~isfile(fullfile(runDir,"spec.mat")), save(fullfile(runDir,"spec.mat"),"spec"), end
 paths = struct("state",fullfile(runDir,"state.json"),"events",fullfile(runDir,"events.csv"), ...
     "episodes",fullfile(runDir,"episodes.csv"),"learning",fullfile(runDir,"learning.csv"), ...
     "stop",fullfile(runDir,"STOP_REQUEST"),"lock",fullfile(runDir,"run.lock"), ...
     "traces",fullfile(runDir,"traces"),"plots",fullfile(runDir,"plots"), ...
     "checkpoints",fullfile(runDir,"checkpoints"));
+% Take the lock atomically (create-if-absent): a second writer fails, and an old lock, live or stale,
+% is never taken over, so old evidence is never overwritten.
 pid = matlabProcessID;
-if isfile(paths.lock)
+if ~java.io.File(char(paths.lock)).createNewFile()
     other = str2double(strtrim(fileread(paths.lock)));
-    assert(other==pid || ~td3ProcessAlive(other),"td3:run","Run %s is owned by live process %d",runId,other)
+    error("td3:run","Run %s already has run.lock (process %d, %s); start a new run",runId,other, ...
+        ternary(td3ProcessAlive(other),"alive","not running"))
 end
 writeText(paths.lock,string(pid))
 releaseLock = onCleanup(@()deleteIfOwned(paths.lock,pid));
+if options.RunFolder~=""
+    % Only a folder made by td3_launch for this spec and not yet used.
+    assert(isequal(td3Revalidate(load(fullfile(runDir,"spec.mat")).spec),spec),"td3:run", ...
+        "The spec saved in %s differs from this spec",runDir)
+    used = ["run.json","episodes.csv","events.csv","policy.mat","STOP_REQUEST","checkpoints","emergency"];
+    used = used(arrayfun(@(f) isfile(fullfile(runDir,f)) || isfolder(fullfile(runDir,f)),used));
+    assert(isempty(used),"td3:run","Run folder %s already holds run data (%s); start a new run",runDir,join(used,", "))
+end
+if ~isfile(fullfile(runDir,"spec.mat")), save(fullfile(runDir,"spec.mat"),"spec"), end
 cellfun(@(p) mkdir(p),{paths.traces,paths.plots,paths.checkpoints});
 source = td3SourceSnapshot(runDir);   % TD3 code + config digest, file copies and uncommitted diff
 caseDigest = struct;
@@ -66,7 +77,7 @@ rows = zeros(cfg.maxSteps,traceWidth); reasons = strings(cfg.maxSteps,1); epStep
 caseId = ""; recentRows = zeros(0,8);  % Steps Return Success Waypoints Timeout Joint Coll Trunc
 startedText = nowText(); clockStart = tic; trainSeconds = 0; trainStart = tic; recentWall = zeros(0,2);
 lastCheckpoint = []; checkpointsDone = 0;
-agent = []; cases = []; counting = false;
+cases = []; counting = false;
 allCases = struct;
 td3Opts = struct;
 
@@ -87,35 +98,37 @@ writeText(paths.learning,strjoin(learningHeader,",")+newline)
 writeText(fullfile(paths.traces,"index.csv"),"Episode,Stage,CaseId,File,Outcome,Steps,GlobalStep"+newline)
 writeText(paths.events,"Time,GlobalStep,Event,Detail"+newline)
 
-%% 3b. Continue from a checkpoint: "resume" only when the run settings match, else "warm-start"
-resume = struct("kind","fresh","from","","fromRun","","fromGlobalSteps",0,"missing",{{}});
+%% 3b. Continue from a checkpoint: the kind follows td3Continuation (resume, continue-nonexact, warm-start)
+resume = struct("kind","fresh","from","","fromRun","","fromGlobalSteps",0,"parent",[], ...
+    "notes",{{}},"missing",{{}});
 startStage = 1; restoredRng = []; justResumed = false;
 if spec.resumeFrom~=""
-    [agent,ck,folder] = td3LoadCheckpoint(spec.resumeFrom);
-    resume.from = folder; resume.fromRun = string(ck.runId); resume.fromGlobalSteps = ck.globalSteps;
-    if ~isfield(ck.spec,"rewardOverrides"), ck.spec.rewardOverrides = struct(); end
-    if all(arrayfun(@(k) isequal(ck.spec.(k),spec.(k)),["mode","budget","overrides","rewardOverrides"]))
-        resume.kind = "resume";
+    resume.kind = continueKind; resume.notes = cellstr(continueNotes);
+    resume.from = ckFolder; resume.fromRun = string(ck.runId); resume.fromGlobalSteps = ck.globalSteps;
+    % The parent's own position and counters, kept apart from this run's.
+    resume.parent = struct("checkpoint",string(ck.id),"kind",string(ck.kind),"stage",ck.stage, ...
+        "stageUsed",ck.stageUsed,"globalSteps",ck.globalSteps,"episode",ck.episode, ...
+        "learnCallsTotal",ck.learnCallsTotal,"criticGradientStepsTotal",ck.criticGradientStepsTotal, ...
+        "actorGradientStepsTotal",ck.actorGradientStepsTotal);
+    if resume.kind~="warm-start"
         stageUsed = ck.stageUsed; globalSteps = ck.globalSteps; episodes = ck.episode;
         learnTotal = ck.learnCallsTotal; criticTotal = ck.criticGradientStepsTotal;
         actorTotal = ck.actorGradientStepsTotal;
         checkpointsDone = floor(globalSteps/spec.checkpointEvery);
         startStage = ck.stage+(stageUsed(ck.stage)>=stageSteps(ck.stage));
-        assert(startStage<=3,"td3:resume","Checkpoint %s is the end of training: nothing to resume",ck.id)
         if startStage==ck.stage
             restoredRng = ck.rngState;
             stageEpisode = ck.stageEpisode;
             justResumed = true;   % its learning row was written before the checkpoint
+            resume.missing = ["train() starts a new call for the rest of the stage, so MATLAB's own " + ...
+                "loop counters restart (exploration noise and update phase differ)", ...
+                ternary(ck.kind=="stop","the episode cut by the stop was stored as terminal","")];
+            resume.missing = cellstr(resume.missing(resume.missing~=""));
         end
-        resume.missing = ["train() starts a new call for the rest of the stage, so MATLAB's own " + ...
-            "loop counters restart (exploration noise and update phase may differ)", ...
-            ternary(ck.kind=="stop","the episode cut by the stop was stored as terminal","")];
-        resume.missing = resume.missing(resume.missing~="");
     else
-        resume.kind = "warm-start";
-        td3ApplyOverrides(agent,spec.overrides);
-        resume.missing = ["counters, curriculum and stage budgets restart at stage 1", ...
-            "settings differ from "+ck.runId+" in mode, budget, overrides or reward"];
+        td3ApplyOverrides(agent,spec.overrides,true);   % defaults plus this spec's overrides
+        resume.missing = {'counters, curriculum and stage budgets restart at stage 1', ...
+            'agent options rebuilt from the R2026a defaults plus this spec''s overrides'};
     end
     keepFullState(agent)
     td3Opts = td3OptionStruct(agent.AgentOptions);
@@ -124,8 +137,9 @@ end
 
 try
     %% 4. Train each stage with one train() call, like train_agent
-    setStatus("running","Preparing stage 1")
-    logEvent("start",spec.mode+" "+spec.name+", budget "+spec.budget)
+    setStatus("running",ternary(resume.kind=="fresh","Preparing stage 1", ...
+        compose("Preparing stage %d (%s from %s)",startStage,resume.kind,resume.fromRun)))
+    logEvent("start",spec.mode+" "+spec.name+", budget "+spec.budget+", "+resume.kind)
     for stage = 1:3
         if stage<startStage
             continue
@@ -193,15 +207,24 @@ try
     logEvent("completed",compose("%d steps, %.1f s",globalSteps,toc(clockStart)))
     setStatus("completed","All stages used their full budget; policy.mat saved")
 catch err
+    % An error can land between a step's counters and MATLAB storing that transition, so this is not
+    % a consistent boundary: the last promoted checkpoint stays the resumable one. The agent is kept
+    % only as a non-resumable dump outside checkpoints/. The original error is always rethrown.
     errorText = string(err.message);
-    logEvent("failed",errorText)
+    try, logEvent("failed",errorText), catch, end
     try
         if ~isempty(agent) && globalSteps>0
-            saveCheckpoint("stop")
+            dump = fullfile(runDir,"emergency"); mkdir(dump);
+            note = struct("resumable",false,"reason","training error; not a consistent boundary", ...
+                "error",errorText,"globalSteps",globalSteps,"episode",episodes, ...
+                "lastCheckpoint",lastCheckpoint,"savedAt",nowText());
+            save(fullfile(dump,"agent.mat"),"agent","note")
+            writeJson(fullfile(dump,"emergency.json"),note)
+            logEvent("emergency-dump","emergency/agent.mat (not resumable)")
         end
     catch
     end
-    setStatus("failed","Training error: "+errorText)
+    try, setStatus("failed","Training error: "+errorText), catch, end
     rethrow(err)
 end
 
@@ -328,7 +351,8 @@ end
             "stageSteps",stageUsed(stage),"stageUsed",stageUsed,"globalSteps",globalSteps, ...
             "episode",episodes,"stageEpisode",stageEpisode,"learnCallsTotal",learnTotal,"criticGradientStepsTotal",criticTotal, ...
             "actorGradientStepsTotal",actorTotal,"rngState",rng,"runId",runId, ...
-            "spec",spec,"stageBudget",stageSteps));
+            "spec",spec,"stageBudget",stageSteps,"configuration",cfg, ...
+            "td3Digest",source.td3Digest,"caseDigest",caseDigest));
         checkpointsDone = max(checkpointsDone,floor(globalSteps/spec.checkpointEvery));
         lastCheckpoint = struct("id",info.id,"globalSteps",globalSteps,"savedAt",info.savedAt);
         logEvent("checkpoint",info.id+" ("+kind+")")
