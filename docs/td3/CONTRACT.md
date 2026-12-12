@@ -35,7 +35,7 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   events.csv               timestamped events                                      [G1]
   episodes.csv             one row per training episode                            [G1]
   learning.csv             one row per training episode: learner activity          [G1]
-  cases.json               the training cases of each stage (id, q0, targets)      [G1]
+  cases.json               the training cases of each stage (id, q0, targets); training runs only, evaluation folders hold cases.mat [G1]
   traces/index.csv         which episodes have a per-step trace                    [G1]
   traces/ep-<episode 6 digits>.csv   per-step training trace                       [G1]
   plots/stage-<n>.png, plots/learning.png                                          [G1]
@@ -166,7 +166,7 @@ One row per episode, aligned with `episodes.csv` by `Episode`. All values come f
 
 **Training traces:** `traces/ep-<episode 6 digits>.csv`. They're saved for every episode in smoke mode, for every `traceEvery`-th episode in dev mode, and always for the last episode of each stage. `traces/index.csv` lists them: `Episode, Stage, CaseId, File, Outcome, Steps, GlobalStep`.
 
-**Evaluation traces:** `output/td3-eval-<stamp>/TD3-<caseId>.csv` (a separate folder per evaluation, not inside the run). They're the unchanged 49-column `rolloutCase` trace, so `episodeFrame` and the replay read them directly.
+**Evaluation traces:** `output/td3-eval-<stamp>/TD3-<caseId>.csv` (a separate folder per evaluation, not inside the run). An evaluation folder has no `cases.json`: its case geometry and config are in `cases.mat` (variables `cases` and `cfg`); `cases.json` exists only in training run folders (section 2). They're the unchanged 49-column `rolloutCase` trace, so `episodeFrame` and the replay read them directly.
 
 The first 49 columns of both trace kinds are identical (the `rolloutCase` layout):
 

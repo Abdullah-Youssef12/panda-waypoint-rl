@@ -64,7 +64,7 @@ All runs use the starter network sizes, `maxIncrement` ±0.01 rad, training seed
 | `td3-dev-20261212-010204-655` | dev-tuned-v1 | 30k, v1 agent settings | 30000 | completed | 30.8 steps/s (whole-run average; overlapped Gate 2 and SAC checks); 0 waypoints; 15 joint-limit, 8 self-collision episodes early, then all timeouts |
 | `td3-dev-20261212-011915-595` | dev-tuned-v2-reward | 30k, v1 settings + reward progressPerMetre 50, waypoint 10 | 30000 | completed | 23.9 steps/s (whole-run average); 0 waypoints; 16 joint-limit, 8 self-collision episodes in stage 1, then all timeouts. Its worker printed two `onCleanup` warnings at exit because `td3_train.m` was edited while it ran; `run.lock` was left behind (stale, process gone) and is kept as found |
 | `td3-dev-20261212-014624-317` | p3-td3-300k-v2 | Progress 3 run: fresh, v1 agent settings + v2 reward, launched by `select-and-launch.m` | 300000 | completed 04:01:46 (8126 s, 36.9 steps/s whole-run) | 764 episodes; 15 waypoints, all in stage 1; 0 successes; 16 joint-limit, 8 self-collision; frozen seed-201 evaluation `td3-eval-20261212-042104-338`: 0/10 successes, 0 waypoints, 0 violations, median final error 0.0985 m. Details: section 5. Also: checkpoints every 10k; `run.json.source` records TD3 digest `5368e931…`, commit `6941f43`, uncommitted TD3 diff empty (only the GUI folder and `td3_replay.m`, owned by Hephaestus, untracked); copies under `source/` |
-| `td3-dev-20261212-043248-131` | p3-td3-300k-v2-lr3e-4 | Progress 3 run 2: fresh, as run 1 but actor and critic learning rate 3e-4 (section 5), launched by `td3_launch` | 300000 | completed 05:51:32 (4716 s, 62.3 steps/s whole-run) | 768 episodes; 66 waypoints, all in stage 1; 0 successes; frozen evaluation pending (runner) |
+| `td3-dev-20261212-043248-131` | p3-td3-300k-v2-lr3e-4 | Progress 3 run 2: fresh, as run 1 but actor and critic learning rate 3e-4 (section 5), launched by `td3_launch` | 300000 | completed 05:51:32 (4716 s, 62.3 steps/s whole-run) | 768 episodes; 66 waypoints, all in stage 1; 0 successes; frozen seed-201 evaluation `td3-eval-20261212-055213-496`: 0/10 successes, 0 waypoints, 0 violations, median final error 0.0987 m. Details: section 6 |
 
 ## 4. Failure modes seen so far
 
@@ -108,7 +108,7 @@ Not chosen:
 
 Run 2 counts as "fixing run 1's failure" only if it keeps or improves its stage-1 waypoints **and** reaches at least one waypoint in stage 2 or 3. A lower learning rate can also just learn more slowly. If run 2 has fewer stage-1 waypoints and nothing later, that is the result, reported as is.
 
-## 6. Run 2 (learning rate 3e-4) training result (written 12 Dec 2026, 05:55; frozen evaluation pending)
+## 6. Run 2 (learning rate 3e-4) training result (written 12 Dec 2026, 05:55; frozen evaluation added at 06:25)
 
 Per stage, computed from run 2's `episodes.csv`, the same way as run 1's table (the same computation on run 1's file gives exactly the run 1 numbers above):
 
@@ -122,7 +122,7 @@ Stage 1 has one truncated episode as well (the cut at the stage budget), as in r
 
 **The pre-registered reading, applied:**
 1. **Training waypoints: run 2 is better.** It reached 66 waypoints against run 1's 15, including 6 episodes with 2 waypoints, and its stage-1 median min-error is 0.023 m against 0.036 m. The waypoints continue through stage 1 (23 of them after step 40k; the last at step 52,436).
-2. **Frozen seed-201 evaluation:** pending; the runner evaluates it.
+2. **Frozen seed-201 evaluation: no change.** `td3-eval-20261212-055213-496` (case identity passes): 0/10 successes, 0 waypoints, 0 violations, all 10 timeouts, median final error 0.0987 m (run 1: 0.0985 m). The frozen policy outputs the **same tiny action on every case**: mean |increment| 5.3e-6 rad and max 8.3e-6 rad, identical on all 10 cases (run 1: 1.4e-5 rad, also identical across cases), about 1/2000 of the 0.01 rad bound. An action that does not depend on the observation means the actor has stopped using its input; section 7 traces why.
 3. **Stage-3 median min-error:** 0.096 m, the same as run 1 (last-50 median 0.098 m in both runs).
 
 **Did it fix run 1's failure? No.** It improves stage 1, but stages 2 and 3 reach no waypoint, and they show the same near-still pattern as run 1 (mean |increment| 0.0008–0.0009 rad, no action at the bound). So the lower learning rate made stage-1 learning better, but it did not stop the collapse once the stage-2 targets begin.
