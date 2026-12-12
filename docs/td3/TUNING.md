@@ -63,10 +63,46 @@ All runs use the starter network sizes, `maxIncrement` ±0.01 rad, training seed
 | `td3-dev-20261212-010326-839` | gate2-stop | Gate 2 resume after the stop | 6000 | completed | continues at episode 6, stage-2 step 420 |
 | `td3-dev-20261212-010204-655` | dev-tuned-v1 | 30k, v1 agent settings | 30000 | completed | 30.8 steps/s (whole-run average; overlapped Gate 2 and SAC checks); 0 waypoints; 15 joint-limit, 8 self-collision episodes early, then all timeouts |
 | `td3-dev-20261212-011915-595` | dev-tuned-v2-reward | 30k, v1 settings + reward progressPerMetre 50, waypoint 10 | 30000 | completed | 23.9 steps/s (whole-run average); 0 waypoints; 16 joint-limit, 8 self-collision episodes in stage 1, then all timeouts. Its worker printed two `onCleanup` warnings at exit because `td3_train.m` was edited while it ran; `run.lock` was left behind (stale, process gone) and is kept as found |
-| `td3-dev-20261212-014624-317` | p3-td3-300k-v2 | Progress 3 run: fresh, v1 agent settings + v2 reward, launched by `select-and-launch.m` | 300000 | running (started 01:46) | checkpoints every 10k; `run.json.source` records TD3 digest `5368e931…`, commit `6941f43`, uncommitted TD3 diff empty (only the GUI folder and `td3_replay.m`, owned by Hephaestus, untracked); copies under `source/` |
+| `td3-dev-20261212-014624-317` | p3-td3-300k-v2 | Progress 3 run: fresh, v1 agent settings + v2 reward, launched by `select-and-launch.m` | 300000 | completed 04:01:46 (8126 s, 36.9 steps/s whole-run) | 764 episodes; 15 waypoints, all in stage 1; 0 successes; 16 joint-limit, 8 self-collision; frozen seed-201 evaluation `td3-eval-20261212-042104-338`: 0/10 successes, 0 waypoints, 0 violations, median final error 0.0985 m. Details: section 5. Also: checkpoints every 10k; `run.json.source` records TD3 digest `5368e931…`, commit `6941f43`, uncommitted TD3 diff empty (only the GUI folder and `td3_replay.m`, owned by Hephaestus, untracked); copies under `source/` |
 
 ## 4. Failure modes seen so far
 
 - **Baseline (starter TD3 options) saturates.** The starter exploration noise (standard deviation 0.316 rad with decay rate 0, so it stays at 0.316; its minimum is 0.1 rad; both recorded in `run.json.agentOptions`; against a ±0.01 rad action) clips almost every action to the bound: 97.5 % of steps at ±0.01 rad. The arm moves at full speed in noise-chosen directions; only 1 waypoint in 30k steps, and learning costs 0.25 s per call, so the run is slow (16.4 steps/s whole-run average).
 - **v1 drives into limits, then stops moving.** With exploration scaled to the action (std 0.003) saturation falls to under 0.1 %. Early episodes end on joint limits (15) and self-collisions (8); after that the policy learns that small motions avoid the failure penalty and settles into near-still timeouts (mean |increment| 0.002 rad), with progress reward near 0.
 - **v2 (stronger reward) fails the same way.** Raising progressPerMetre 20 → 50 and waypoint 4 → 10 did not change the pattern: 24 safety terminations in stage 1 (16 joint limit, 8 self-collision; v1 had 23), then 37 of 38 stage-3 episodes time out with near-zero motion. Stage-3 median min-error 0.079 m (v1 0.074 m); best min-error over the run 0.022 m, just outside the 0.02 m position tolerance (v1 0.019 m in stage 2: inside it once, but without holding the dwell, so no waypoint). Within 30k steps neither reward gets the policy to commit to a target. The last ten episodes of v1 and v2 are near-identical (same cases, same min-errors within 1 mm), which suggests the policy has collapsed to a near-still action rather than a reward-specific behaviour.
+
+## 5. Run 1 (300k) result and the run 2 change (written 12 Dec 2026, about 04:50, before run 2 started)
+
+**Run 1** (`td3-dev-20261212-014624-317`, v1 agent settings + v2 reward). Per stage, from the runner's log (`notes/td3-workstation-20261211/runs/full-run-log.md`):
+
+| Stage | Steps | Episodes | Waypoints | Timeout / joint limit / self-collision | Median min-error (m) | Saturation |
+|---|---:|---:|---:|---|---:|---:|
+| 1 | 60000 | 164 | 15 | 139 / 16 / 8 | 0.036 | 0.28 % |
+| 2 | 90000 | 225 | 0 | 225 / 0 / 0 | 0.066 | 0 % |
+| 3 | 150000 | 375 | 0 | 375 / 0 / 0 | 0.096 | 0 % |
+
+What the evidence says: the agent **did learn something in stage 1**. After the early safety failures (all 24 were in the first ~19k steps), it reached 15 waypoints and its median min-error fell to about 0.029 m by step 57k. Then it **got worse while still training**: 0 waypoints in stages 2 and 3, median min-error rising 0.036 → 0.066 → 0.096 m, actions shrinking until none reach the bound. The frozen policy repeats this: every evaluation case times out with its final error equal to, or within 3 mm of, its minimum (near-still arm). The stage-2 and stage-3 targets are new cases, but the error rose within stage 3 as well (last-50 median 0.098 m), so the drop isn't only harder targets. Exploration noise sits at its floor (0.001 rad, 10 % of the bound, the TD3 reference fraction) through stages 2–3, and the reward pays for moving towards the target (v2: up to about +1 per step for full-speed progress, against −0.01 for standing still). So "no signal to move" doesn't explain it. The pattern points to the learner itself: a deterministic actor that drifts to a flat, near-still optimum (Artemis's note: Matheron et al.'s deadlock), driven by bursts of up to 100 minibatch updates per episode end at learning rate 1e-3.
+
+**Run 2 change (one TD3-only change): actor and critic learning rate 1e-3 → 3e-4**, both together, the pair used by the TD3 authors' reference code and Li et al.'s Panda joint-reach setup (Artemis ranks it the first TD3-only option). Everything else is exactly run 1:
+
+- the same v1 exploration and smoothing settings, buffer 1e6, warm start 2000;
+- the same v2 reward weights (progressPerMetre 50, waypoint 10);
+- the same 300k budget, stage shares, seeds 31/32/33 and agent seed 401;
+- the same environment and shared config, untouched;
+- no seed 301.
+
+Why this one:
+- It targets the observed failure, learned-then-lost under continued training, with no change to the task, the reward or the comparison rules.
+- It costs nothing in speed, so the run fits before 10 AM.
+
+Not chosen:
+- **Batch 256:** roughly doubles learning time, so it would risk the deadline, and it changes the learning work as well.
+- **A different reward:** shared with SAC, and Ahmed said no environment changes.
+- **More exploration noise:** its floor already matches the TD3 reference fraction, and run 1's frozen greedy policy is still.
+
+**Pre-registered reading** (applied to run 2 against run 1, same metrics as the selection rule):
+1. more training waypoints over the run (run 1: 15);
+2. then fewer frozen seed-201 evaluation timeouts (more successes or waypoints; run 1: 0/10, 0 waypoints);
+3. then a lower stage-3 median min-error (run 1: 0.096 m).
+
+Run 2 counts as "fixing run 1's failure" only if it keeps or improves its stage-1 waypoints **and** reaches at least one waypoint in stage 2 or 3. A lower learning rate can also just learn more slowly. If run 2 has fewer stage-1 waypoints and nothing later, that is the result, reported as is.
