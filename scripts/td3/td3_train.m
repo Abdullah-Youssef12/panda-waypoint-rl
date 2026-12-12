@@ -331,7 +331,9 @@ end
         values = [values, num2cell(sum(r(:,54:61),1)), {n*cfg.dt, toc(clockStart), startWaypoint}];
         appendLine(paths.episodes,csvLine(values))
         if variant.limitBarrier(1)>0   % run 5: the TD3-only penalty per episode (training return = Return - Barrier)
-            appendLine(fullfile(runDir,"barrier.csv"),csvLine({episodes,globalSteps,epBarrier}))
+            barrierFile = fullfile(runDir,"barrier.csv");
+            if ~isfile(barrierFile), appendLine(barrierFile,csvLine({"Episode","GlobalStep","Barrier"})), end
+            appendLine(barrierFile,csvLine({episodes,globalSteps,epBarrier}))
         end
         recentRows(end+1,:) = [n sum(r(:,4)) outcome=="success" state.completed outcome=="timeout" ...
             outcome=="joint_limit" outcome=="self_collision" truncated];
