@@ -63,3 +63,21 @@ cfg.reward.waypoint = 10;
 | Run 2: `td3-dev-20261212-043248-131` | the same, learning rate 1e-3 → 3e-4 | running; the pre-registered reading is in TUNING.md section 5 |
 
 `output/` is gitignored, so the run folders stay on Ahmed's laptop. The numbers above are in TUNING.md.
+
+## Commit map (history reworded 12 Dec, 04:45)
+
+The first TD3 commit message was reworded to the repo style, so every later TD3 commit got a new hash; the file contents are identical. Run folders (`run.json` `git.commit`), the evidence logs and notes written before the reword quote the old hashes. The old history is kept on the local branch `td3-workstation-before-reword`, which is not pushed.
+
+| Old | New |
+|---|---|
+| 190c98a | bdf7cd8 |
+| e835af1 | 1e04f4a |
+| c6004dc | 1569f80 |
+| def80de | 7138534 |
+| 6941f43 | 60853ae |
+| 18c7d11 | 658be08 |
+| 6ce684b | f39ddf9 |
+| 4e480e7 | 9aff75a |
+| ad9caf4 | b9fa026 |
+| aafb447 | c8d266f |
+| 4dc4314 | 2ca1689 |

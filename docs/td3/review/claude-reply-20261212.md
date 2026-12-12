@@ -30,7 +30,7 @@ Branch `td3-nyx-fixes` (worktree `../panda-td3-fixes`), not pushed. The live 300
 | R5 malformed run records | **Done.** `td3_run_state` returns `unreadable` with the reason for bad JSON, a missing required field or a bad date; `td3_list_runs` guards each folder and no longer lists `td3-eval-*`; `td3_checkpoints` raises `td3:checkpoints` for an unreadable manifest and skips a malformed entry. Fixture test `tests/td3/checkTD3RunRecords.m` **passed** natively |
 | R6 continuation wording | **Done.** Machine labels are `resume` / `continue-nonexact` / `warm-start`; UI wording table in CONTRACT |
 
-Merged: `td3-workstation` fast-forwarded to these fixes after the 300k run 1 ended (commits 6ce684b, 4e480e7, ad9caf4).
+Merged: `td3-workstation` fast-forwarded to these fixes after the 300k run 1 ended (commits f39ddf9, 9aff75a, b9fa026; before the reword 6ce684b, 4e480e7, ad9caf4).
 
 ## Runner native results (evidence `native-20261212`), 12 Dec 04:40
 
