@@ -113,7 +113,7 @@ diagnosticText = uitextarea(dg,'Editable','off');
 rulesText = uitextarea(dg,'Editable','off','Value',ruleLines()); rulesText.Layout.Column = [1 2];
 
 pg = uigridlayout(compare,[5 2]); pg.RowHeight = {56,34,'1x',40,105};
-compareNote = uilabel(pg,'Text','[i] Run 4 benchmark: run 3 ckpt-0160083 on the same frozen 10 seed-201 full-route cases, starting at W1. Training and wiring smoke returns are secondary.', ...
+compareNote = uilabel(pg,'Text','[i] Selected run vs run 3 ckpt-0160083 on the same frozen 10 seed-201 full-route cases, starting at W1. Use the actual evaluated checkpoint; training and wiring smoke returns are secondary.', ...
     'WordWrap','on'); compareNote.Layout.Column = [1 2];
 compareA = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
 compareB = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
@@ -126,7 +126,7 @@ decisionText = uitextarea(pg,'Editable','off','Value', ...
     'A persisted decision log awaits backend support.'}); decisionText.Layout.Column = [1 2];
 
 eg = uigridlayout(evaluate,[6 2]); eg.RowHeight = {40,44,30,130,'1x',40};
-evaluationNote = uilabel(eg,'Text','[i] Run 4 vs run 3 ckpt-0160083: same frozen 10 seed-201 full-route cases, starts at W1; greedy, no learning or exploration. Final seed 301 stays locked.', ...
+evaluationNote = uilabel(eg,'Text','[i] Selected run vs run 3 ckpt-0160083: same frozen 10 seed-201 full-route cases, starts at W1; greedy, no learning or exploration. Final seed 301 stays locked.', ...
     'WordWrap','on'); evaluationNote.Layout.Column = [1 2];
 evalButton = uibutton(eg,'Text','Evaluate development cases','Enable','off','ButtonPushedFcn',@evaluateRun);
 exportButton = uibutton(eg,'Text','Export recorded evidence','Enable','off','ButtonPushedFcn',@exportRun);

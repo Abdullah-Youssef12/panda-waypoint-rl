@@ -416,10 +416,12 @@ if ~isempty(evals)
     rows.Properties.VariableNames = {'Evaluation','Status','Checkpoint','Successes','Cases','Waypoints','Median final error (m)','Message'};
     folders = string(evals.Folder);
     rows.Variant = repmat("off (legacy/default)",height(rows),1);
+    rows.TD3Code = repmat("Not recorded",height(rows),1);
     for k = 1:height(rows)
         info = readJson(fullfile(folders(k),'eval.json'),'td3-eval/1');
         if isfield(info,'variant'), rows.Variant(k) = string(info.variant);
         elseif string(evals.Status(k))~="completed", rows.Variant(k) = "Awaiting eval.json"; end
+        rows.TD3Code(k) = evaluationCode(info);
     end
 end
 end
@@ -438,20 +440,20 @@ rows.Properties.VariableNames = cellstr(headings(string(keep)));
 end
 
 function lines = benchmarkLines(root,id)
-% TUNING section 9: compare saved evaluations, never training/smoke returns.
+% Compare saved evaluations at their actual checkpoints, never training/smoke returns.
 baseline = fullfile(root,'output','td3-eval-20261212-144122-614');
-lines = ["Target: run 4 at 300k vs run 3 ckpt-0160083; same frozen 10 seed-201 full-route cases (starts at W1)."; ...
-    "60k / 150k are secondary; if stopped early, label the actual last checkpoint. The five-change bundle needs ablations to separate causes."];
+lines = ["Benchmark: selected run vs run 3 ckpt-0160083; same frozen 10 seed-201 full-route cases (starts at W1)."; ...
+    "Use the actual evaluated checkpoint, including for a stopped run. Training and wiring smoke returns are secondary; bundled changes need ablations."];
 base = readJson(fullfile(baseline,'eval.json'),'td3-eval/1');
 if ~isfield(base,'checkpoint') || string(base.checkpoint)~="ckpt-0160083" || ...
         ~isfield(base,'runId') || string(base.runId)~="td3-dev-20261212-100303-651"
     lines(end+1) = "Baseline evidence unavailable; no matched result claimed."; return;
 end
 lines(end+1) = "Run 3 baseline: "+evalScore(base);
-if id=="", lines(end+1) = "Select a run; no run 4 result yet."; return; end
+if id=="", lines(end+1) = "Select a run; no evaluation selected."; return; end
 run = readJson(fullfile(root,'output',id,'run.json'),'td3-run/1');
 if isfield(run,'mode') && string(run.mode)=="smoke"
-    lines(end+1) = "Selected: "+id+" | wiring smoke only, not run 4's development result."; return;
+    lines(end+1) = "Selected: "+id+" | wiring smoke only, not a development result."; return;
 end
 evals = td3_list_evals(fullfile(root,'output'));
 evals = evals(evals.RunId==id & evals.Status=="completed",:);
@@ -478,6 +480,15 @@ for k = 1:height(evals)
     if match, label = "[i] Same frozen 10 cases, config and shared source verified"; end
     source = string(info.checkpoint); if source=="", source = "policy.mat (recorded evaluation source)"; end
     lines(end+1) = label+" | "+source+" | "+evalScore(info); %#ok<AGROW>
+    lines(end+1) = evaluationCode(info); %#ok<AGROW>
+end
+end
+
+function text = evaluationCode(info)
+text = "TD3 code identity not recorded";
+if isfield(info,'identity') && isfield(info.identity,'td3CodeChanged')
+    text = "[i] TD3 code matches training digest";
+    if info.identity.td3CodeChanged, text = "[!] TD3 code changed since training; see eval.json.identity"; end
 end
 end
 
