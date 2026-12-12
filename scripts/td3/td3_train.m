@@ -211,7 +211,7 @@ catch err
     % a consistent boundary: the last promoted checkpoint stays the resumable one. The agent is kept
     % only as a non-resumable dump outside checkpoints/. The original error is always rethrown.
     errorText = string(err.message);
-    try, logEvent("failed",errorText), catch, end
+    try logEvent("failed",errorText); catch; end
     try
         if ~isempty(agent) && globalSteps>0
             dump = fullfile(runDir,"emergency"); mkdir(dump);
@@ -224,7 +224,7 @@ catch err
         end
     catch
     end
-    try, setStatus("failed","Training error: "+errorText), catch, end
+    try setStatus("failed","Training error: "+errorText); catch; end
     rethrow(err)
 end
 

@@ -15,6 +15,19 @@ Branch `td3-nyx-fixes` (worktree `../panda-td3-fixes`), not pushed. The live 300
 | N1 | CONTRACT reconciled: real evaluate/replay signatures, eval folder, continuation table, lock, emergency, run.json identity fields; Gate 3 evaluator marked "native run pending" | `docs/td3/CONTRACT.md` |
 | N2 | Done earlier (18c7d11) | `docs/td3/TUNING.md` |
 
-**Native checks:** `tests/td3/checkTD3Continuation.m` (lint, clean-path `td3_inspect`, labels, reward refusal, defaults, lock, error dump, identity) was started; its result was not read before this note was committed. Treat all fixes as **not natively verified** until that log (`scratchpad/nyx1.log`) or a rerun passes.
+**Native checks (worktree, 02:05):** lint 0 on all 11 changed files; clean-path `td3_inspect` ok (actor 20103 learnables, 2 critics); `rlTD3AgentOptions` defaults equal the baseline-30k run options; `checkTD3Continuation` **PASS** (134 s): resume at the stage end, continue-nonexact mid-stage, preflight passes it, warm-start, real continuation finished its budget, reward change refused, defaults restored, lock refused, error dump not resumable, identity refuses a changed config or shared source. `checkTD3LaunchContinue` was **not run** (runner, after the 300k run). B1 is still pending.
 
 **For Hephaestus (GUI):** show `continue-nonexact` as "Continue (not exact)", never "Resume"; see the CONTRACT continuation table.
+
+## Hephaestus pass-2 requests (handoff 20261212-0152)
+
+| Request | Answer |
+|---|---|
+| R1 continuation preflight | **Done.** Preflight now applies the trainer's own rule (`td3Continuation`) and passes with the kind. `checkTD3LaunchContinue` (launch, stop, continue) is written but not run yet |
+| R2 Gate-3 interfaces | **Partly done.** CONTRACT now gives `td3_evaluate(source)` (signature unchanged), sibling `output/td3-eval-<stamp>/`, `cases.mat`/cfg as the replay source, the shared `Termination` column, and `td3_replay` as GUI-owned. **Open:** the nonblocking `td3_evaluate_launch` and a finished/result index are not written, so keep Evaluate disabled |
+| R3 inspector | **Done.** `describeApprox` restored; clean-path `td3_inspect` ran ok. Gate-0 JSON left as it was |
+| R4 launcher state writer | **Open**, not done this pass |
+| R5 malformed run records | **Open**, not done this pass |
+| R6 continuation wording | **Done.** Machine labels are `resume` / `continue-nonexact` / `warm-start`; UI wording table in CONTRACT |
+
+Not merged into `td3-workstation`: the branch changes `td3_train.m`, which must stay unchanged in the main checkout while the 300k run is live. Merge with `--ff-only` after the run ends; then the runner reruns the GUI checks.
