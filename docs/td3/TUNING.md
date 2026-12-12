@@ -64,6 +64,7 @@ All runs use the starter network sizes, `maxIncrement` ±0.01 rad, training seed
 | `td3-dev-20261212-010204-655` | dev-tuned-v1 | 30k, v1 agent settings | 30000 | completed | 30.8 steps/s (whole-run average; overlapped Gate 2 and SAC checks); 0 waypoints; 15 joint-limit, 8 self-collision episodes early, then all timeouts |
 | `td3-dev-20261212-011915-595` | dev-tuned-v2-reward | 30k, v1 settings + reward progressPerMetre 50, waypoint 10 | 30000 | completed | 23.9 steps/s (whole-run average); 0 waypoints; 16 joint-limit, 8 self-collision episodes in stage 1, then all timeouts. Its worker printed two `onCleanup` warnings at exit because `td3_train.m` was edited while it ran; `run.lock` was left behind (stale, process gone) and is kept as found |
 | `td3-dev-20261212-014624-317` | p3-td3-300k-v2 | Progress 3 run: fresh, v1 agent settings + v2 reward, launched by `select-and-launch.m` | 300000 | completed 04:01:46 (8126 s, 36.9 steps/s whole-run) | 764 episodes; 15 waypoints, all in stage 1; 0 successes; 16 joint-limit, 8 self-collision; frozen seed-201 evaluation `td3-eval-20261212-042104-338`: 0/10 successes, 0 waypoints, 0 violations, median final error 0.0985 m. Details: section 5. Also: checkpoints every 10k; `run.json.source` records TD3 digest `5368e931…`, commit `6941f43`, uncommitted TD3 diff empty (only the GUI folder and `td3_replay.m`, owned by Hephaestus, untracked); copies under `source/` |
+| `td3-dev-20261212-043248-131` | p3-td3-300k-v2-lr3e-4 | Progress 3 run 2: fresh, as run 1 but actor and critic learning rate 3e-4 (section 5), launched by `td3_launch` | 300000 | completed 05:51:32 (4716 s, 62.3 steps/s whole-run) | 768 episodes; 66 waypoints, all in stage 1; 0 successes; frozen evaluation pending (runner) |
 
 ## 4. Failure modes seen so far
 
@@ -106,3 +107,28 @@ Not chosen:
 3. then a lower stage-3 median min-error (run 1: 0.096 m).
 
 Run 2 counts as "fixing run 1's failure" only if it keeps or improves its stage-1 waypoints **and** reaches at least one waypoint in stage 2 or 3. A lower learning rate can also just learn more slowly. If run 2 has fewer stage-1 waypoints and nothing later, that is the result, reported as is.
+
+## 6. Run 2 (learning rate 3e-4) training result (written 12 Dec 2026, 05:55; frozen evaluation pending)
+
+Per stage, computed from run 2's `episodes.csv`, the same way as run 1's table (the same computation on run 1's file gives exactly the run 1 numbers above):
+
+| Stage | Steps | Episodes | Waypoints | Timeout / joint limit / self-collision | Median min-error (m) | Saturation |
+|---|---:|---:|---:|---|---:|---:|
+| 1 | 60000 | 168 | 66 | 125 / 17 / 25 | 0.023 | 0.74 % |
+| 2 | 90000 | 225 | 0 | 225 / 0 / 0 | 0.066 | 0 % |
+| 3 | 150000 | 375 | 0 | 375 / 0 / 0 | 0.096 | 0 % |
+
+Stage 1 has one truncated episode as well (the cut at the stage budget), as in run 1.
+
+**The pre-registered reading, applied:**
+1. **Training waypoints: run 2 is better.** It reached 66 waypoints against run 1's 15, including 6 episodes with 2 waypoints, and its stage-1 median min-error is 0.023 m against 0.036 m. The waypoints continue through stage 1 (23 of them after step 40k; the last at step 52,436).
+2. **Frozen seed-201 evaluation:** pending; the runner evaluates it.
+3. **Stage-3 median min-error:** 0.096 m, the same as run 1 (last-50 median 0.098 m in both runs).
+
+**Did it fix run 1's failure? No.** It improves stage 1, but stages 2 and 3 reach no waypoint, and they show the same near-still pattern as run 1 (mean |increment| 0.0008–0.0009 rad, no action at the bound). So the lower learning rate made stage-1 learning better, but it did not stop the collapse once the stage-2 targets begin.
+
+**Safety:** all 42 joint-limit and self-collision episodes happened in the first 10,036 steps, during exploration before and just after learning starts. There were none after that, in any stage. Run 1 had 24 in its first ~19k steps.
+
+**Speed:** 62.3 steps/s whole-run against 36.9 for run 1. Run 2 ran alone on the machine; run 1 shared it with other checks for part of its time. This is not an effect of the learning rate.
+
+What a run 3 would test is open, and is decided with the frozen evaluation in hand. The collapse starts at the stage-2 change of targets in both runs, so the next question is about the curriculum shift and the actor's response to it, not about stage-1 learning. No environment or reward change is made without Ahmed.
