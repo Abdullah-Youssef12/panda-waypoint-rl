@@ -1,7 +1,7 @@
 function replay = td3_replay(source,which,options)
 % Read saved traces only. Parent=uiaxes embeds rendering; the caller owns transport.
 % r.n, r.render(k), r.frame(k), r.trace, r.caseId, r.label, r.close(); k=0 is reset.
-% Without Parent a small standalone viewer owns its own transport. No media or rollouts.
+% Without Parent a standalone viewer owns its own transport. No media or rollouts.
 arguments
     source (1,1) string
     which = 1
@@ -9,51 +9,71 @@ arguments
 end
 root = string(fileparts(fileparts(fileparts(mfilename('fullpath')))));
 addpath(fullfile(root,'config')); addpath(genpath(fullfile(root,'src')));
-addpath(fullfile(root,'scripts','visualization'));
+addpath(fullfile(root,'scripts','visualization')); addpath(fullfile(root,'scripts','td3','gui'));
 [episode,cfg,label] = readEpisode(source,which);
 model = pandaModel(cfg); visual = pandaVisualModel(model);
 episode.initialPosition = pandaPose(model,episode.q0);
 n = height(episode.trace); position = 0; closed = false;
-ownedFigure = []; playback = []; scrub = []; caption = [];
+ownedFigure = []; playback = []; scrub = []; caption = []; playButton = []; status = [];
+playClock = []; playFrom = 0;
 if isempty(options.Parent)
-    ownedFigure = uifigure('Name',char(label),'Position',[100 80 960 720],'CloseRequestFcn',@closeReplay);
-    layout = uigridlayout(ownedFigure,[3 1]); layout.RowHeight = {'1x',55,42};
-    ax = uiaxes(layout);
-    caption = uilabel(layout,'WordWrap','on');
-    controls = uigridlayout(layout,[1 5]); controls.ColumnWidth = {75,65,65,65,'1x'};
-    uibutton(controls,'Text','Play/pause','ButtonPushedFcn',@togglePlay);
+    ownedFigure = uifigure('Name',char(label),'Position',[80 80 1200 850],'Theme','light','CloseRequestFcn',@closeReplay);
+    layout = uigridlayout(ownedFigure,[3 2]); layout.RowHeight = {'1x',48,88}; layout.ColumnWidth = {'1.84x',310}; layout.Padding = 8;
+    robotPanel = uipanel(layout,'Title','Saved Panda replay','BackgroundColor',[1 1 1]);
+    ax = uiaxes(robotPanel,'Units','normalized','OuterPosition',[0 0 1 1]);
+    statusPanel = uipanel(layout,'Title','Recorded case','BackgroundColor',[0.96 0.99 1]);
+    statusGrid = uigridlayout(statusPanel,[2 1]); statusGrid.RowHeight = {190,'1x'};
+    status = td3ReplayStatus(statusGrid);
+    uilabel(statusGrid,'Text',label+newline+episode.caseId+newline+ ...
+        'Waypoints: pending (grey), active (blue), done (green). Recorded TCP path in blue.', 'WordWrap','on');
+    caption = uilabel(layout,'WordWrap','on','FontName','Consolas','FontSize',11); caption.Layout.Column = [1 2];
+    controls = uigridlayout(layout,[2 7]); controls.Layout.Column = [1 2];
+    controls.RowHeight = {46,34}; controls.ColumnWidth = {86,64,64,64,48,84,'1x'}; controls.Padding = 0;
+    playButton = uibutton(controls,'Text','Play','ButtonPushedFcn',@togglePlay);
     uibutton(controls,'Text','Reset','ButtonPushedFcn',@(s,e) seek(0));
     uibutton(controls,'Text','Back','ButtonPushedFcn',@(s,e) seek(max(0,position-1)));
     uibutton(controls,'Text','Step','ButtonPushedFcn',@(s,e) seek(min(n,position+1)));
-    scrub = uislider(controls,'Limits',[0 max(1,n)],'ValueChangedFcn',@(s,e) seek(round(s.Value)));
+    scrub = uislider(controls,'Limits',[0 max(1,n)],'MajorTicks',unique(round(linspace(0,n,5))), ...
+        'MinorTicks',[],'ValueChangedFcn',@(s,e) seek(round(s.Value))); scrub.Layout.Column = [5 7];
+    speedLabel = uilabel(controls,'Text','Speed'); speedLabel.Layout.Row = 2; speedLabel.Layout.Column = 1;
+    speed = uidropdown(controls,'Items',{'0.25x','0.5x','1x','2x','4x'},'ItemsData',[0.25 0.5 1 2 4], ...
+        'Value',1,'ValueChangedFcn',@speedChanged); speed.Layout.Row = 2; speed.Layout.Column = [2 3];
+    cameraChoice = uidropdown(controls,'Items',{'3D view','Top (XY)','Front (XZ)','Side (YZ)'}, ...
+        'ItemsData',1:4,'ValueChangedFcn',@(s,e) setCamera(s.Value)); cameraChoice.Layout.Row = 2; cameraChoice.Layout.Column = [4 7];
     playback = timer('ExecutionMode','fixedSpacing','Period',cfg.dt,'BusyMode','drop', ...
         'TimerFcn',@tick,'ErrorFcn',@(s,e) pausePlayback());
+    td3_style(ownedFigure,[80 80 1200 850]);
 else
     ax = options.Parent;
     assert(isscalar(ax) && (isa(ax,'matlab.ui.control.UIAxes') || isa(ax,'matlab.graphics.axis.Axes')),'td3:ReplayAxes','Parent must be a valid axes or uiaxes.');
 end
 cla(ax); ax.XTickMode = 'auto'; ax.YTickMode = 'auto'; ax.ZTickMode = 'auto';
 ax.XLimMode = 'auto'; ax.YLimMode = 'auto'; ax.ZLimMode = 'auto';
+% Robotics show() uses legacy exploration; enable it before adding its camera toolbar.
+enableLegacyExplorationModes(ancestor(ax,'figure'));
 quiet = warning('off'); % show() warns "Illegal permutation" (no identifier) while placing its corner frame.
 show(visual,[episode.q0;model.gripper],Parent=ax,Frames="off",PreservePlot=false);
 warning(quiet);
 corner = findall(ax.Parent,'Tag','CornerCoordinateFrame'); % It floats outside the axes in app layouts.
 if ~isempty(corner), set(findall(corner),'Visible','off'); end % Hidden, not deleted: the toolbox camera listener still uses it.
-hold(ax,'on'); grid(ax,'on'); axis(ax,'equal'); view(ax,45,25);
+hold(ax,'on'); grid(ax,'on'); axis(ax,'equal'); view(ax,45,25); ax.Color = [1 1 1]; ax.Box = 'on'; ax.FontSize = 11;
+axtoolbar(ax,{'rotate','zoomin','zoomout','pan','restoreview'});
 reach = [episode.targets [0;0;0]]; % Fixed limits around base and targets keep the robot steady and large.
 xlim(ax,[min(reach(1,:))-0.35 max(reach(1,:))+0.35]); ylim(ax,[min(reach(2,:))-0.35 max(reach(2,:))+0.35]); zlim(ax,[0 1.15]);
 ax.CameraViewAngleMode = 'auto'; ax.CameraTargetMode = 'auto'; ax.CameraPositionMode = 'auto'; % show() leaves the camera manual, which overfills app layouts.
 xlabel(ax,'X (m)'); ylabel(ax,'Y (m)'); zlabel(ax,'Z (m)');
 trail = plot3(ax,episode.initialPosition(1),episode.initialPosition(2),episode.initialPosition(3), ...
-    'LineWidth',1.5,'DisplayName','Recorded TCP path');
+    'Color',[0.10 0.43 0.76],'LineWidth',1.6,'DisplayName','Recorded TCP path');
 targets = episode.targets;
-markers = scatter3(ax,targets(1,:),targets(2,:),targets(3,:),80,'filled');
+markers = scatter3(ax,targets(1,:),targets(2,:),targets(3,:),90,'filled','MarkerEdgeColor',[1 1 1],'LineWidth',1);
 labels = gobjects(1,size(targets,2));
 for k = 1:numel(labels)
-    labels(k) = text(ax,targets(1,k),targets(2,k),targets(3,k)+0.03,"W"+k,'FontWeight','bold','FontSize',9);
+    labels(k) = text(ax,0.02,0.96-(k-1)*0.065,"W"+k,'Units','normalized', ...
+        'FontWeight','normal','FontSize',10,'Color',[0.18 0.18 0.18]);
 end
+initialLimits = [ax.XLim; ax.YLim; ax.ZLim];
 replay = struct('n',n,'render',@renderFrame,'frame',@getFrame,'trace',episode.trace, ...
-    'caseId',episode.caseId,'label',label,'close',@closeReplay,'figure',ownedFigure,'dt',cfg.dt);
+    'caseId',episode.caseId,'label',label,'close',@closeReplay,'figure',ownedFigure,'dt',cfg.dt,'holdSteps',cfg.holdSteps,'camera',@setCamera);
 renderFrame(0);
 
     function frame = getFrame(index)
@@ -79,11 +99,11 @@ renderFrame(0);
         show(visual,[frame.q;model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
         path = [episode.initialPosition.';episode.trace{1:index,{'X','Y','Z'}}];
         set(trail,'XData',path(:,1),'YData',path(:,2),'ZData',path(:,3));
-        colors = repmat([0.55 0.55 0.55],size(targets,2),1);
+        colors = repmat([0.68 0.71 0.75],size(targets,2),1);
         for j = 1:numel(labels)
-            state = "";   % Short text states, readable without colour.
-            if j<=frame.completed, state = " done"; colors(j,:) = [0.1 0.65 0.4];
-            elseif j==frame.active, state = " active"; colors(j,:) = [0.2 0.5 0.95]; end
+            state = " pending";   % Short text states, readable without colour.
+            if j<=frame.completed, state = " done"; colors(j,:) = [0.16 0.60 0.36];
+            elseif j==frame.active, state = " active"; colors(j,:) = [0.10 0.43 0.76]; end
             labels(j).String = "W"+j+state;
         end
         markers.CData = colors;
@@ -91,7 +111,7 @@ renderFrame(0);
         if ~isempty(caption) && isvalid(caption)
             caption.Text = compose('Step %d/%d | %.2f s | target W%d | distance %.4f m | dwell %d/%d | %s', ...
                 index,n,frame.time,frame.active,frame.distance,frame.dwell,cfg.holdSteps,frame.outcome);
-            scrub.Value = index;
+            scrub.Value = index; status.update(frame,index,n,cfg.holdSteps);
         end
     end
 
@@ -101,14 +121,25 @@ renderFrame(0);
     function togglePlay(varargin)
         if strcmp(playback.Running,'on'), pausePlayback(); return; end
         if position>=n, renderFrame(0); end
-        start(playback);
+        playFrom = position; playClock = tic; playButton.Text = 'Pause'; start(playback);
     end
     function tick(varargin)
         if closed || ~isgraphics(ax), closeReplay(); return; end
-        if position>=n, pausePlayback(); else, renderFrame(position+1); end
+        if position>=n, pausePlayback(); return; end
+        due = min(n,playFrom+floor(toc(playClock)*speed.Value/cfg.dt));
+        if due>position, renderFrame(due); end
     end
     function pausePlayback()
         if ~isempty(playback) && isvalid(playback), stop(playback); end
+        if ~isempty(playButton) && isvalid(playButton), playButton.Text = 'Play'; end
+    end
+    function speedChanged(varargin)
+        if strcmp(playback.Running,'on'), playFrom = position; playClock = tic; end
+    end
+    function setCamera(index)
+        angles = [45 25;0 90;0 0;90 0]; view(ax,angles(index,:));
+        ax.XLim = initialLimits(1,:); ax.YLim = initialLimits(2,:); ax.ZLim = initialLimits(3,:);
+        ax.CameraViewAngleMode = 'auto'; ax.CameraTargetMode = 'auto'; ax.CameraPositionMode = 'auto';
     end
     function closeReplay(varargin)
         if closed, return; end

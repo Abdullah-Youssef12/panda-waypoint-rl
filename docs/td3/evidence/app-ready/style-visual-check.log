@@ -1,0 +1,9 @@
+STYLE_TRANSPORT_COMPARE_PASS
+CAPTURE Configure position=[24 24 1280 860]
+CAPTURE Train position=[24 24 1280 860]
+CAPTURE Observe position=[24 24 1280 860]
+CAPTURE Diagnose position=[24 24 1280 860]
+CAPTURE Compare & Tune position=[24 24 1280 860]
+CAPTURE Evaluate & Export position=[24 24 1280 860]
+START_CONFIRM_CANCEL_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=0 (saved data only)

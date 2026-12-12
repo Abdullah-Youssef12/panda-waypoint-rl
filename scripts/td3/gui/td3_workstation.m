@@ -10,12 +10,12 @@ snapshot = td3DataAdapter("snapshot",root);
 detail = td3DataAdapter("detail",root,"");
 settingRows = []; diagnosticRows = []; polling = false;
 replay = []; replayIndex = 0; replayKey = ""; playback = [];
-fig = uifigure('Name','MCT464 | TD3 workstation','Position',[80 60 1280 860], ...
+fig = uifigure('Name','MCT464 | TD3 workstation','Position',[40 24 1780 1040],'Theme','light','Color',[0.98 0.98 0.99], ...
     'Visible',visible,'CloseRequestFcn',@closeApp);
 main = uigridlayout(fig,[4 1]);
-main.RowHeight = {44,48,'1x',42}; main.Padding = [14 10 14 10];
+main.RowHeight = {38,52,'1x',38}; main.Padding = 8; main.RowSpacing = 8;
 header = uigridlayout(main,[1 8]);
-header.ColumnWidth = {36,'1x',80,170,80,100,100,70}; header.Padding = [0 0 0 0];
+header.ColumnWidth = {36,'1x',84,240,88,102,130,70}; header.Padding = [0 0 0 0];
 uilabel(header,'Text','Run','FontWeight','bold');
 runChoice = uidropdown(header,'Items',{'No run yet'},'ItemsData',{''}, ...
     'ValueChangedFcn',@refresh);
@@ -26,7 +26,9 @@ uibutton(header,'Text','Refresh','ButtonPushedFcn',@refresh);
 uilabel(header,'Text','Settings detail');
 level = uidropdown(header,'Items',{'Basic','Advanced'},'ValueChangedFcn',@showSettings);
 uilabel(header,'Text','TD3 only','FontWeight','bold');
-status = uilabel(main,'Text','[i] No run yet','WordWrap','on');
+statusGrid = uigridlayout(main,[2 1]); statusGrid.RowHeight = {26,'1x'}; statusGrid.Padding = 0; statusGrid.RowSpacing = 0;
+status = uilabel(statusGrid,'Text','[i] No run yet','FontSize',15,'FontWeight','bold');
+statusDetail = uilabel(statusGrid,'Text','Saved records | refresh every 5 s','WordWrap','on','FontSize',10);
 tabs = uitabgroup(main);
 configure = uitab(tabs,'Title','Configure');
 trainTab = uitab(tabs,'Title','Train');
@@ -35,7 +37,7 @@ diagnose = uitab(tabs,'Title','Diagnose');
 compare = uitab(tabs,'Title','Compare & Tune');
 evaluate = uitab(tabs,'Title','Evaluate & Export');
 footer = uilabel(main,'Text','[i] Draft changes do not alter an active run. Final seed 301 remains sealed.', ...
-    'WordWrap','on');
+    'WordWrap','on','FontSize',10);
 
 % Configure: the selected row's full help is always readable beside its value.
 cg = uigridlayout(configure,[6 2]);
@@ -45,7 +47,7 @@ presets.ColumnWidth = {110,'1x',150}; presets.Padding = [0 0 0 0];
 uilabel(presets,'Text','Draft preset');
 presetChoice = uidropdown(presets,'Items',{'baseline-defaults','dev-tuned-v1','dev-tuned-v2-reward', ...
     'p3-td3-300k-v2-lr3e-4-actorl2-0'});
-uibutton(presets,'Text','Load preset into draft','ButtonPushedFcn',@loadPreset);
+uibutton(presets,'Text','Load preset','ButtonPushedFcn',@loadPreset);
 note = uilabel(cg,'Text','[i] Loading a preset only changes the draft. Select a setting for meaning, reason and range.', ...
     'WordWrap','on'); note.Layout.Column = [1 2];
 settingsTable = uitable(cg,'ColumnName',{'Setting','Draft (edit)','Inspected value','Units'}, ...
@@ -86,7 +88,7 @@ observationNote = uilabel(og,'Text','[i] Saved traces only. Playback does not pa
 replayChoice = uidropdown(og,'Items',{'No saved trace yet'},'ItemsData',0,'Enable','off');
 replayButton = uibutton(og,'Text','Load saved trace','Enable','off','ButtonPushedFcn',@replayRun);
 replayPanel = uipanel(og,'BorderType','none'); % Holds the 3D view: show() takes the axes out of grid sizing.
-replayAxes = uiaxes(replayPanel,'Units','normalized','OuterPosition',[0 0 1 1]); emptyAxes(replayAxes,'Saved Panda replay','No saved trace yet');
+replayAxes = uiaxes(replayPanel,'Tag','td3-replay-axes','Units','normalized','OuterPosition',[0 0 1 1]); emptyAxes(replayAxes,'Saved Panda replay','No saved trace yet');
 traceAxes = uiaxes(og); emptyAxes(traceAxes,'Recorded trace','No saved trace yet');
 transport = uigridlayout(og,[1 6]); transport.Layout.Column = [1 2];
 transport.ColumnWidth = {90,60,60,60,'1x',180}; transport.Padding = [0 0 0 0];
@@ -98,7 +100,7 @@ scrub = uislider(transport,'Limits',[0 1],'Enable','off','ValueChangedFcn',@(s,e
 traceMetric = uidropdown(transport,'Items',{'Error (m)','Dwell (intervals)','Applied increments (rad)','Requested increments (rad)'}, ...
     'Enable','off','ValueChangedFcn',@plotTrace);
 frameText = uitextarea(og,'Editable','off','Value',{'No recorded case yet.'});
-uitextarea(og,'Editable','off','Value',["About checkpoints (choose one in the header):"; checkpointLines()]);
+checkpointText = uitextarea(og,'Editable','off','Value',checkpointLines());
 cursor = gobjects(0); playClock = []; playFrom = 0;
 
 dg = uigridlayout(diagnose,[4 2]); dg.RowHeight = {48,34,'1x',170}; dg.ColumnWidth = {'1x','2x'};
@@ -117,7 +119,7 @@ compareA = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFc
 compareB = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
 comparisonText = uitextarea(pg,'Editable','off'); comparisonText.Layout.Column = [1 2];
 cloneButton = uibutton(pg,'Text','Copy full spec to fresh draft','Enable','off','ButtonPushedFcn',@cloneDraft);
-uilabel(pg,'Text','[i] Clone creates a new in-memory draft; it never resumes automatically.','WordWrap','on');
+uilabel(pg,'Text','[i] Copy uses the run selected in the header to create a fresh draft; it never resumes automatically.','WordWrap','on');
 decisionText = uitextarea(pg,'Editable','off','Value', ...
     {'One-change review: record symptom, evidence, hypothesis, proposed change and expected metric.', ...
     'Use fresh matched seeds/budgets; label checkpoint reuse as warm-start unless exact continuation is verified.', ...
@@ -128,8 +130,8 @@ evaluationNote = uilabel(eg,'Text','[i] Development evaluation uses a frozen gre
     'WordWrap','on'); evaluationNote.Layout.Column = [1 2];
 evalButton = uibutton(eg,'Text','Evaluate development cases','Enable','off','ButtonPushedFcn',@evaluateRun);
 exportButton = uibutton(eg,'Text','Export recorded evidence','Enable','off','ButtonPushedFcn',@exportRun);
-uilabel(eg,'Text','Final assessment: locked','FontWeight','bold');
-uilabel(eg,'Text','Ahmed approval and Nyx review required.','WordWrap','on');
+uilabel(eg,'Text','Final assessment: locked','FontWeight','bold','BackgroundColor',[0.99 0.99 0.95]);
+uilabel(eg,'Text','Ahmed approval and Nyx review required.','WordWrap','on','BackgroundColor',[0.99 0.99 0.95]);
 evaluationTable = uitable(eg,'ColumnName',{'Evidence','Availability'},'RowName',{}, ...
     'CellSelectionCallback',@(s,e) showCases(e.Indices)); evaluationTable.Layout.Column = [1 2];
 caseTable = uitable(eg,'ColumnName',{'Cases'},'Data',{'Select an evaluation above to list its cases.'},'RowName',{});
@@ -137,6 +139,69 @@ caseTable.Layout.Column = [1 2];
 evaluationFooter = uilabel(eg,'Text','No evaluation yet. Exports must include real case IDs, source/config provenance, failures and units.', ...
     'WordWrap','on'); evaluationFooter.Layout.Column = [1 2];
 caseKey = ""; compareKey = "";
+
+% Native panels and the existing controls share the Progress 2 / Doritos palette.
+cg.RowHeight = {34,48,'1x',132,38,52}; cg.ColumnWidth = {'1.84x',620};
+settingsTable.Parent = panelGrid(cg,'Draft settings',[0.96 0.98 1],3,1);
+settingsHelp.Parent = panelGrid(cg,'Setting help',[1 1 1],3,2);
+configText.Parent = panelGrid(cg,'Draft, recorded configuration & preflight',[0.96 0.97 0.98],4,[1 2]);
+settingsTable.ColumnWidth = {210,220,'1x',120};
+configText.FontName = 'Consolas'; configText.FontSize = 11;
+
+trainMessage.Layout.Row = 1;
+telemetry.Layout.Row = 2; telemetry.Layout.Column = 1;
+runPanel = panelGrid(tg,'Recorded run status',[0.96 0.98 1],2,2); runPanel.RowHeight = {76,'1x'};
+actions = uigridlayout(runPanel,[2 1]); actions.RowHeight = {34,34}; actions.Padding = 0; actions.RowSpacing = 8;
+stopButton.Parent = actions; stopButton.Layout.Row = 1; stopButton.Layout.Column = 1;
+resumeButton.Parent = actions; resumeButton.Layout.Row = 2; resumeButton.Layout.Column = 1;
+metrics.Parent = runPanel; metrics.Layout.Row = 2; metrics.Layout.Column = 1; metrics.ColumnWidth = {'1x','1x'};
+phasePanel.Parent = panelGrid(tg,'Your role at this phase',[0.99 0.99 0.95],3,[1 2]);
+phasePanel.Layout.Row = 1; phasePanel.Layout.Column = 1;
+phaseHeading = findobj(phasePanel,'Type','uilabel'); delete(phaseHeading);
+phasePanel.ColumnWidth = {'1x'}; phaseChoice.Layout.Column = 1; phaseText.Layout.Column = 1;
+tg.RowHeight = {52,'1x',162}; tg.ColumnWidth = {'1.84x',620};
+
+og.RowHeight = {44,34,'1x',48,120}; og.ColumnWidth = {'1.84x',620};
+replayPanel.Title = 'Saved Panda replay'; replayPanel.BorderType = 'line'; replayPanel.BackgroundColor = [1 1 1];
+recordPanel = panelGrid(og,'Recorded case',[0.96 0.99 1],3,2); recordPanel.RowHeight = {175,'1x'};
+replayStatus = td3ReplayStatus(recordPanel);
+traceAxes.Parent = recordPanel; traceAxes.Layout.Row = 2; traceAxes.Layout.Column = 1;
+frameText.Parent = panelGrid(og,'Recorded frame details',[0.96 0.97 0.98],5,1);
+frameText.FontName = 'Consolas'; frameText.FontSize = 11;
+checkpointText.Parent = panelGrid(og,'About checkpoints (choose in header)',[0.99 0.99 0.95],5,2); checkpointText.FontSize = 10;
+scrub.MinorTicks = [];
+speedLabel = uilabel(transport,'Text','Speed');
+speedChoice = uidropdown(transport,'Items',{'0.25x','0.5x','1x','2x','4x'}, ...
+    'ItemsData',[0.25 0.5 1 2 4],'Value',1,'Enable','off','ValueChangedFcn',@speedChanged);
+cameraChoice = uidropdown(transport,'Items',{'3D view','Top (XY)','Front (XZ)','Side (YZ)'}, ...
+    'ItemsData',1:4,'Enable','off','ValueChangedFcn',@cameraChanged);
+
+symptoms.Parent = panelGrid(dg,'Symptoms',[1 1 1],3,1);
+cardPanel = panelGrid(dg,'Inspect, decide & verify',[0.96 0.99 1],3,2); cardPanel.RowHeight = {28,'1x'};
+diagnosticTitle = uilabel(cardPanel,'Text','Select a symptom','FontSize',15,'FontWeight','bold');
+diagnosticText.Parent = cardPanel; diagnosticText.Layout.Row = 2; diagnosticText.Layout.Column = 1;
+rulesText.Parent = panelGrid(dg,'Continue / Investigate / Stop',[0.99 0.99 0.95],4,[1 2]);
+
+pg.RowHeight = {48,64,'1x',40,105};
+compareA.Parent = panelGrid(pg,'Run A',[0.97 0.95 1],2,1);
+compareB.Parent = panelGrid(pg,'Run B',[0.97 0.95 1],2,2);
+comparisonTabs = uitabgroup(pg); comparisonTabs.Layout.Row = 3; comparisonTabs.Layout.Column = [1 2];
+differenceTab = uitab(comparisonTabs,'Title','Differences & metrics');
+differenceGrid = uigridlayout(differenceTab,[2 1]); differenceGrid.RowHeight = {'1x',120};
+differenceTable = uitable(differenceGrid,'ColumnName',{'Setting','Run A','Run B'},'RowName',{},'ColumnWidth',{'1x','1x','1x'});
+comparisonText.Parent = differenceGrid; comparisonText.Layout.Row = 2; comparisonText.Layout.Column = 1;
+rawTab = uitab(comparisonTabs,'Title','Full recorded details');
+comparisonDetails = uitextarea(uigridlayout(rawTab,[1 1]),'Editable','off','FontName','Consolas','FontSize',11);
+decisionText.Parent = panelGrid(pg,'One-change review',[0.99 0.99 0.95],5,[1 2]);
+
+eg.RowHeight = {40,38,34,140,'1x',44};
+evaluationTable.Parent = panelGrid(eg,'Development evaluations',[0.95 0.98 0.95],4,[1 2]);
+caseTable.Parent = panelGrid(eg,'Recorded cases - select an evaluation above',[0.95 0.98 0.95],5,[1 2]);
+for component = [settingsTable settingsHelp configText frameText checkpointText symptoms rulesText compareA compareB decisionText evaluationTable caseTable]
+    component.Layout.Row = 1; component.Layout.Column = 1; component.Parent.RowHeight = {'1x'}; component.Parent.ColumnWidth = {'1x'};
+end
+td3_style(fig,[40 24 1780 1040]);
+fig.AutoResizeChildren = 'off'; fig.SizeChangedFcn = @resizeApp; resizeApp();
 
 showSettings(); showPhase(); filterCards(""); refresh();
 playback = timer('ExecutionMode','fixedSpacing','Period',0.05,'BusyMode','drop', ...
@@ -149,7 +214,9 @@ fig.UserData = struct('root',root,'timer',poller,'tabs',tabs,'settings',settings
     'presetChoice',presetChoice,'loadPreset',@loadPreset,'playback',playback,'replayChoice',replayChoice, ...
     'replayButton',replayButton,'scrub',scrub,'playButton',playButton,'validateButton',validateButton, ...
     'configText',configText,'footer',footer,'compareA',compareA,'compareB',compareB,'caseTable',caseTable, ...
-    'evaluationTable',evaluationTable,'checkpointChoice',checkpointChoice,'frameText',frameText);
+    'evaluationTable',evaluationTable,'checkpointChoice',checkpointChoice,'frameText',frameText, ...
+    'speedChoice',speedChoice,'cameraChoice',cameraChoice,'replayStatus',replayStatus,'replayAxes',replayAxes,'traceAxes',traceAxes, ...
+    'differenceTable',differenceTable,'comparisonDetails',comparisonDetails);
 start(poller);
 
     function refresh(varargin)
@@ -165,7 +232,10 @@ start(poller);
             if ~isempty(fieldnames(draft.rewardOverrides))
                 note.Text = note.Text+" [!] Draft uses a TD3-only reward variant; returns differ from the shared SAC scale.";
             end
-            status.Text = "[i] " + string(detail.state) + " | " + string(snapshot.reason);
+            status.Text = "[i] " + replace(string(detail.state),"_"," ");
+            status.Tooltip = char(string(snapshot.reason)); statusDetail.Text = "Saved records | refresh every 5 s";
+            if ~isempty(snapshot.locks), statusDetail.Text = "[!] Run lock held: "+strjoin(snapshot.locks,", "); end
+            statusDetail.Tooltip = char(string(snapshot.reason)); runChoice.Tooltip = char(string(runChoice.Value));
             trainMessage.Text = string(detail.reason); if ~startsWith(trainMessage.Text,"["), trainMessage.Text = "[i] "+trainMessage.Text; end
             metrics.Data = detail.summary;
             configText.Value = configLines();
@@ -180,6 +250,7 @@ start(poller);
                 checkpointChoice.ItemsData = cellstr(detail.checkpoints); checkpointChoice.Enable = 'on';
                 if ismember(old,detail.checkpoints), checkpointChoice.Value = char(old); else, checkpointChoice.Value = checkpointChoice.ItemsData{end}; end
             end
+            checkpointChoice.Tooltip = char("Selected source: "+string(checkpointChoice.Value)+" | Used for Evaluate and checkpoint continuation.");
             resumeButton.Enable = onOff(snapshot.capabilities.resume && ~isempty(detail.checkpoints));
             resumeButton.Tooltip = 'Prepares the complete saved spec and checkpoint path for review; Start still runs preflight. No exact continuation claim.';
             if isempty(detail.checkpoints), resumeButton.Tooltip = 'No backend-verified checkpoint is available for the selected run.'; end
@@ -194,10 +265,11 @@ start(poller);
                 emptyAxes(returnAxes,'Episode return','No recorded episodes yet');
             else
                 % Adapter supplies only complete, schema-checked telemetry rows.
-                plot(returnAxes,detail.episodes.GlobalStep,detail.episodes.Return,'LineWidth',1.3);
+                plot(returnAxes,detail.episodes.GlobalStep,detail.episodes.Return,'LineWidth',1.3,'Color',[0.10 0.43 0.76]);
                 returnAxes.XTickMode = 'auto'; returnAxes.YTickMode = 'auto';
                 returnAxes.XLimMode = 'auto'; returnAxes.YLimMode = 'auto';
-                returnAxes.Visible = 'on'; xlabel(returnAxes,'Environment steps'); ylabel(returnAxes,'Episode return (reward sum)');
+                returnAxes.Visible = 'on'; grid(returnAxes,'on'); box(returnAxes,'on'); returnAxes.FontSize = 11; returnAxes.Color = [1 1 1];
+                xlabel(returnAxes,'Environment steps'); ylabel(returnAxes,'Episode return (reward sum)');
             end
             if isempty(detail.evaluations)
                 evaluationTable.ColumnName = {'Evidence','Availability'};
@@ -206,7 +278,7 @@ start(poller);
                 evaluationFooter.Text = 'No evaluation of this run yet. Choose a checkpoint in the header, then Evaluate development cases.';
             else
                 evaluationTable.Data = detail.evaluations;
-                evaluationTable.ColumnName = detail.evaluations.Properties.VariableNames;
+                evaluationTable.ColumnName = friendlyNames(detail.evaluations.Properties.VariableNames);
                 if ~ismember(caseKey,detail.evaluationFolders), showCases([1 1]); end
                 evaluationFooter.Text = sprintf(['%d evaluation(s) of this run, newest first. Click a row to list its cases; ' ...
                     'replay any case in Observe (Greedy frozen entries). Export has no API yet.'],numel(detail.evaluationFolders));
@@ -378,7 +450,7 @@ start(poller);
         end
         if isempty(diagnosticRows)
             symptoms.Items = {'No matching symptom'}; symptoms.ItemsData = 0;
-            symptoms.Enable = 'off'; diagnosticText.Value = {'No matching card. Try movement, dwell, reward, runtime or collision.'};
+            symptoms.Enable = 'off'; diagnosticTitle.Text = 'No matching symptom'; diagnosticText.Value = {'No matching card. Try movement, dwell, reward, runtime or collision.'};
         else
             symptoms.Items = cellstr(string({cards.diagnostics(diagnosticRows).title}));
             symptoms.ItemsData = diagnosticRows; symptoms.Value = diagnosticRows(1); symptoms.Enable = 'on'; showDiagnostic();
@@ -388,6 +460,7 @@ start(poller);
     function showDiagnostic(varargin)
         if symptoms.Value == 0, return; end
         card = cards.diagnostics(symptoms.Value);
+        diagnosticTitle.Text = card.title;
         diagnosticText.Value = {['[?] ' card.title]; ''; ['Inspect: ' card.inspect]; ''; ...
             ['Decide & act: ' card.decision]; ''; ['Verify: ' card.verify]; ''; ...
             ['Relevant plots / metrics: ' card.metrics]; ''; ...
@@ -419,21 +492,23 @@ start(poller);
         if isempty(rows)
             caseTable.ColumnName = {'Cases'}; caseTable.Data = {char("No readable cases in "+name)};
         else
-            names = rows.Properties.VariableNames; names{1} = char("Case ("+name+")");
-            caseTable.ColumnName = names;
+            names = rows.Properties.VariableNames; names{1} = 'Case ID';
+            caseTable.Tooltip = char("Recorded evaluation: "+name);
+            caseTable.ColumnName = friendlyNames(names);
             caseTable.Data = rows;
         end
     end
     function showComparison(varargin)
         if isempty(compareA.Value) || isempty(compareB.Value)
-            comparisonText.Value = {'Choose run A and run B above to compare their recorded configurations and metrics.'}; return;
+            comparisonText.Value = {'Choose run A and run B above to compare their recorded configurations and metrics.'};
+            differenceTable.Data = cell(0,3); comparisonDetails.Value = {'No pair selected.'}; return;
         end
         key = string(compareA.Value)+"|"+string(compareB.Value);
         if isscalar(varargin) && islogical(varargin{1}) && ~varargin{1} && key==compareKey, return; end % Polling: only a new pair recomputes.
         compareKey = key;
         a = td3DataAdapter("detail",root,string(compareA.Value));
         b = td3DataAdapter("detail",root,string(compareB.Value));
-        lines = ["A: "+string(compareA.Value); "B: "+string(compareB.Value)];
+        lines = ["A: "+string(compareA.Value); "B: "+string(compareB.Value)]; differenceRows = cell(0,3);
         if strcmp(compareA.Value,compareB.Value), lines(end+1) = "[i] Select two different runs for a comparison."; end
         [pa,ta] = leaves(a.config,""); [pb,tb] = leaves(b.config,""); differences = 0;
         for leaf = union(pa,pb,'stable').' % Leaf settings, so one changed option is one line.
@@ -441,10 +516,14 @@ start(poller);
             if any(pa==leaf), av = ta(find(pa==leaf,1)); end
             if any(pb==leaf), bv = tb(find(pb==leaf,1)); end
             if av ~= bv
-                lines(end+1) = leaf+": "+av+" -> "+bv; differences = differences+1; %#ok<AGROW>
+                differenceRows(end+1,:) = {char(leaf),char(av),char(bv)}; differences = differences+1; %#ok<AGROW>
             end
         end
         if differences == 0, lines(end+1) = "No recorded configuration differences."; end
+        differenceTable.Data = differenceRows;
+        comparisonDetails.Value = splitlines("Run A: "+string(compareA.Value)+newline+ ...
+            string(jsonencode(a.config,PrettyPrint=true))+newline+"Run B: "+string(compareB.Value)+newline+ ...
+            string(jsonencode(b.config,PrettyPrint=true)));
         lines(end+1) = "[!] Comparable case IDs, shared/source fingerprints and budgets must be verified before interpreting outcomes.";
         lines = [lines; ""; "Recorded A status / metrics:"; string(a.summary(:,1))+": "+string(a.summary(:,2)); ...
             ""; "Recorded B status / metrics:"; string(b.summary(:,1))+": "+string(b.summary(:,2))];
@@ -515,10 +594,10 @@ start(poller);
             item = detail.replays(replayChoice.Value);
             replay = td3DataAdapter("replay",root,item,replayAxes); title(replayAxes,"");
             replayKey = string(runChoice.Value); replayIndex = 0;
-            scrub.Limits = [0 max(1,replay.n)]; playback.Period = replay.dt;
+            scrub.Limits = [0 max(1,replay.n)]; scrub.MajorTicks = unique(round(linspace(0,replay.n,5))); playback.Period = replay.dt;
             for control = [playButton resetButton backButton stepButton], control.Enable = 'on'; end
-            scrub.Enable = 'on'; traceMetric.Enable = 'on';
-            observationNote.Text = "[i] "+replay.label+" | "+replay.caseId+". Playback runs at real time and never pauses training.";
+            scrub.Enable = 'on'; traceMetric.Enable = 'on'; speedChoice.Enable = 'on'; cameraChoice.Enable = 'on'; cameraChoice.Value = 1;
+            observationNote.Text = "[i] "+replay.label+" | "+replay.caseId+". Playback speed is local to this viewer and never pauses training.";
             seek(0); plotTrace();
         catch err
             releaseReplay(); footer.Text = "[!] "+string(err.message);
@@ -535,7 +614,7 @@ start(poller);
     function renderReplay(index)
         if isempty(replay), return; end
         replay.render(index); replayIndex = index; scrub.Value = index;
-        frame = replay.frame(index);
+        frame = replay.frame(index); replayStatus.update(frame,index,replay.n,replay.holdSteps);
         state = strings(1,4);
         for j = 1:4
             state(j) = "W"+j+" pending";
@@ -565,11 +644,14 @@ start(poller);
         end
         traceAxes.XTickMode = 'auto'; traceAxes.YTickMode = 'auto';
         traceAxes.XLimMode = 'auto'; traceAxes.YLimMode = 'auto';
-        plot(traceAxes,t.Step,values); xlabel(traceAxes,'Episode step'); ylabel(traceAxes,metric);
+        plot(traceAxes,t.Step,values,'LineWidth',1.3);
+        if size(values,2)==1, traceAxes.Children(1).Color = [0.10 0.43 0.76]; end
+        xlabel(traceAxes,'Episode step'); ylabel(traceAxes,metric);
+        grid(traceAxes,'on'); box(traceAxes,'on'); traceAxes.FontSize = 11; traceAxes.Color = [1 1 1];
         title(traceAxes,'Recorded trace');
         if size(values,2)==7, legend(traceAxes,cellstr(compose("Joint %d",1:7)),'Location','best');
         else, legend(traceAxes,'off'); end
-        cursor = xline(traceAxes,replayIndex,':','Playback');
+        cursor = xline(traceAxes,replayIndex,':','Playback','Color',[0.35 0.39 0.44]);
     end
     function togglePlay(varargin)
         if isempty(replay), return; end
@@ -582,7 +664,7 @@ start(poller);
         % Real-time pace: show the step due at this wall time, skipping frames the renderer cannot keep up with.
         if isempty(replay) || replayIndex>=replay.n, pauseReplay(); return; end
         try
-            due = min(replay.n,playFrom+floor(toc(playClock)/replay.dt));
+            due = min(replay.n,playFrom+floor(toc(playClock)*speedChoice.Value/replay.dt));
             if due>replayIndex, renderReplay(due); end
         catch err
             pauseReplay(); footer.Text = "[!] Playback: "+string(err.message);
@@ -597,6 +679,35 @@ start(poller);
         if ~isempty(replay), replay.close(); replay = []; end
         for control = [playButton resetButton backButton stepButton], control.Enable = 'off'; end
         scrub.Enable = 'off'; scrub.Value = 0; traceMetric.Enable = 'off';
+        speedChoice.Enable = 'off'; cameraChoice.Enable = 'off'; replayStatus.reset();
+    end
+    function speedChanged(varargin)
+        if ~isempty(playback) && strcmp(playback.Running,'on'), playFrom = replayIndex; playClock = tic; end
+    end
+    function cameraChanged(varargin)
+        if ~isempty(replay), replay.camera(cameraChoice.Value); end
+    end
+    function resizeApp(varargin)
+        wide = fig.Position(3)>=1450;
+        side = 420; unitsWidth = 120; if wide, side = 620; unitsWidth = 170; end
+        settingsTable.ColumnWidth = {210,220,'1x',unitsWidth};
+        for grid = [cg tg og], grid.ColumnWidth = {'1.84x',side}; end
+        if wide
+            transport.RowHeight = {46}; transport.ColumnWidth = {86,64,64,64,'1x',48,84,112,180};
+            controls = {playButton,resetButton,backButton,stepButton,scrub,speedLabel,speedChoice,cameraChoice,traceMetric};
+            for j = 1:numel(controls), controls{j}.Layout.Row = 1; controls{j}.Layout.Column = j; end
+            og.RowHeight = {34,34,'1x',54,112};
+        else
+            transport.RowHeight = {46,34}; transport.ColumnWidth = {86,64,64,64,48,84,112,'1x',180};
+            controls = {playButton,resetButton,backButton,stepButton};
+            for j = 1:4, controls{j}.Layout.Row = 1; controls{j}.Layout.Column = j; end
+            scrub.Layout.Row = 1; scrub.Layout.Column = [5 9];
+            speedLabel.Layout.Row = 2; speedLabel.Layout.Column = 1;
+            speedChoice.Layout.Row = 2; speedChoice.Layout.Column = [2 3];
+            cameraChoice.Layout.Row = 2; cameraChoice.Layout.Column = [4 6];
+            traceMetric.Layout.Row = 2; traceMetric.Layout.Column = [7 9];
+            og.RowHeight = {34,34,'1x',88,112};
+        end
     end
     function evaluateRun(varargin)
         source = string(checkpointChoice.Value); if source=="", source = "policy.mat"; end
@@ -675,5 +786,22 @@ elseif isnumeric(value) && ~isempty(value)
     paths = prefix; texts = numbers(value);
 else
     paths = prefix; texts = string(jsonencode(value));
+end
+end
+
+function grid = panelGrid(parent,titleText,color,row,column)
+panel = uipanel(parent,'Title',titleText,'BackgroundColor',color,'FontWeight','bold');
+panel.Layout.Row = row; panel.Layout.Column = column;
+grid = uigridlayout(panel,[1 1]); grid.BackgroundColor = color; grid.Padding = 8; grid.RowSpacing = 8; grid.ColumnSpacing = 8;
+end
+
+function names = friendlyNames(names)
+for k = 1:numel(names)
+    switch names{k}
+        case 'FinalErrorM', names{k} = 'Final error (m)';
+        case 'MeanIncrementRad', names{k} = 'Mean increment (rad)';
+        case 'SimulatedSeconds', names{k} = 'Simulated time (s)';
+        otherwise, names{k} = regexprep(names{k},'([a-z])([A-Z])','$1 $2');
+    end
 end
 end

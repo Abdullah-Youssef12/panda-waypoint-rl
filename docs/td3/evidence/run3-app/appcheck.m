@@ -15,7 +15,7 @@ ev = fullfile(root,"output","td3-eval-20261212-144122-614"); rows = readtable(fu
 td3_replay_selfcheck(ev,string(rows.CaseId(1)));
 snap = td3DataAdapter("snapshot",root); assert(any(strcmp({snap.runs.id},R3))); disp(snap.capabilities); disp(snap.locks)
 d = td3DataAdapter("detail",root,R3); assert(~isempty(d.episodes) && ~isempty(d.replays)); fprintf("run3 state %s, %d episodes, %d replays, %d checkpoints\n",string(d.state),height(d.episodes),numel(d.replays),numel(d.checkpoints)); disp(d.evaluations)
-assert(any(d.evaluations.EvalId=="td3-eval-20261212-144122-614"))
+assert(any(d.evaluations.Evaluation=="td3-eval-20261212-144122-614"))
 p = td3DataAdapter("preset",root,"p3-td3-300k-v2-lr3e-4-actorl2-0"); saved = td3_run_spec(src3);
 s = td3DataAdapter("spec",root,p);
 assert(isequal(s.overrides,saved.overrides) && isequal(s.rewardOverrides,saved.rewardOverrides) && s.budget==saved.budget && strlength(string(s.resumeFrom))==0)

@@ -1,0 +1,69 @@
+STYLE_VALIDATION MATLAB 2026a 12-Dec-2026 16:41:12
+scripts/td3/gui/td3_workstation.m: 0 messages
+scripts/td3/gui/td3_style.m: 0 messages
+scripts/td3/gui/td3ReplayStatus.m: 0 messages
+scripts/td3/gui/td3_style_selfcheck.m: 0 messages
+scripts/td3/td3_replay.m: 0 messages
+docs/td3/evidence/run3-app/appcheck.m: 0 messages
+APPCHECK 12-Dec-2026 16:41:13
+checkcode td3DataAdapter.m             0
+checkcode td3ReplayStatus.m            0
+checkcode td3ValidateDraft.m           0
+checkcode td3_gui_selfcheck.m          0
+checkcode td3_replay_selfcheck.m       0
+checkcode td3_style.m                  0
+checkcode td3_style_selfcheck.m        0
+checkcode td3_workstation.m            0
+checkcode td3_replay.m                 0
+checkcode td3_launch.m                 0
+checkcode td3StartMatlab.m             0
+TD3_GUI_SELFCHECK_PASS (no training)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+       start: 1
+        stop: 1
+      resume: 1
+    evaluate: 1
+      replay: 1
+      export: 0
+
+run3 state interrupted, 1379 episodes, 80 replays, 16 checkpoints
+              Evaluation                Status         Checkpoint      Successes    Cases    Waypoints    Median final error (m)           Message        
+    ______________________________    ___________    ______________    _________    _____    _________    ______________________    ______________________
+
+    "td3-eval-20261212-144122-614"    "completed"    "ckpt-0160083"       "0"       "10"        "0"              "0.2949"           "0/10 cases succeeded"
+
+PRESET_RUN3_PASS
+                 Check                  Status                                                                                                                        Detail                                                                                                                    
+    ________________________________    ______    ______________________________________________________________________________________________________________________________________________________________________________________________________________________________________________
+
+    "MATLAB"                            "pass"    "Release 2026a"                                                                                                                                                                                                                               
+    "Reinforcement Learning Toolbox"    "pass"    "installed"                                                                                                                                                                                                                                   
+    "Deep Learning Toolbox"             "pass"    "installed"                                                                                                                                                                                                                                   
+    "Robotics System Toolbox"           "pass"    "installed"                                                                                                                                                                                                                                   
+    "RL licence"                        "pass"    "available"                                                                                                                                                                                                                                   
+    "Spec"                              "pass"    "dev p3-td3-300k-v2-lr3e-4-actorl2-0-continue, 300000 steps"                                                                                                                                                                                  
+    "Seeds"                             "pass"    "train 31/32/33, agent 401; 301 is not used"                                                                                                                                                                                                  
+    "Overrides"                         "pass"    "11 TD3 option(s), note: Ahmed: if not back by 10:00, run another trial while Claude weekly < 50% (12 Dec 2026, via Helios); run 3 = one TD3-only change from run 2: actor L2 regularisation 1e-4 -> 0, pre-registered in TUNING.md section 7"
+    "Reward"                            "pass"    "TD3-only variant: progressPerMetre=50, waypoint=10"                                                                                                                                                                                          
+    "Variant"                           "pass"    "off: R2026a TD3 as in runs 1-3"                                                                                                                                                                                                              
+    "Resume"                            "pass"    "continue-nonexact from td3-dev-20261212-100303-651/ckpt-0160083; mid-stage or stop checkpoint: train() restarts inside stage 3; the TD3 code differs from the checkpoint's (or was not recorded)"                                            
+    "Monitor"                           "pass"    "telemetry files only"                                                                                                                                                                                                                        
+    "Files"                             "pass"    "all present"                                                                                                                                                                                                                                 
+    "Output folder"                     "pass"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output"                                                                                                                             
+    "Free disk"                         "pass"    "439.1 GB free"                                                                                                                                                                                                                               
+
+CONTINUATION_PREFLIGHT_PASS
+tab open: Configure
+tab open: Train
+tab open: Observe
+tab open: Diagnose
+tab open: Compare & Tune
+tab open: Evaluate & Export
+STEP_BACK_PASS
+play/pause stopped at step 0
+Evaluate button: on | Frozen greedy evaluation of the selected checkpoint (or policy.mat when none is selected) on the 10 seed-201 tuning cases, in a background MATLAB. Seed 301 stays locked.
+status: [i] interrupted
+FIGURES baseline=0 remaining=0; TIMERS baseline=0 remaining=0
+APPCHECK_PASS
+STYLE_ALL_PASS figures=0 timers=0
