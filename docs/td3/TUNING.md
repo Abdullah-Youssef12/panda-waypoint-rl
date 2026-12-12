@@ -468,3 +468,11 @@ Under a variant the actor sees `td3Observe(obs)` and its output is converted to 
 - Not fixed or only partly fixed: the TD3-side levers in this bundle are used up. **The next lever is the shared curriculum**, which is Ahmed's call because it is shared with SAC: the stage design in `sampleCases` and the stage shares used by both methods, and the shared reward.
 
 **Note for the GUI** (now Hephaestus's): specs carry a `variant` field, `run.json` a `variant` record, `eval.json` a `variant` text, and `episodes.csv` a `StartWaypoint` column.
+
+## 10. Run 5: soft joint-limit barrier (12 Dec 2026)
+
+**Why.** Run 4 (`td3-dev-20261212-165606-802`) was stopped at 29,720 steps. From 20k steps every episode ended at a joint limit (last 30: 30 of 30). Every sampled failure folded joint 4 (elbow, to its −3.07 rad stop) or joint 5 into its stop, usually after reaching within 1–3 cm of the target. The hard limit only punished the crash (−12 once), so nothing taught the arm to back off before it.
+
+**Change (TD3-only, one variable).** Run 5 = run 4 + `variant.limitBarrier = [0.5 0.3]`: the training reward subtracts `td3LimitBarrier(q)` = 0.5·Σ(1 − d/0.3)² over joints within 0.3 rad of a stop (d = distance to the nearer stop), 0 elsewhere. Zero on all 1000 stage-1 start poses and all short-episode witness starts. The shared env, reward weights, safety check and evaluation are unchanged; `episodes.csv` keeps the shared env return and `barrier.csv` holds the per-episode penalty. Ahmed: "fix it" (~17:30).
+
+**Read at 60k.** Joint-limit share of the last 20 episodes falls below 50% and mean waypoints rise above run 4's 10–15k level (0.35). If joint limits only turn into timeouts at the stop, the next lever is locking joint 7 or a posture term, not a bigger barrier.

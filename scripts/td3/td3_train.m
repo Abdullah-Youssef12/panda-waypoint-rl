@@ -80,7 +80,7 @@ learnBuf = zeros(0,6);              % per learn call: critic1 critic2 actor |TD|
 stopRequested = false; stopReason = "";
 rows = zeros(cfg.maxSteps,traceWidth); reasons = strings(cfg.maxSteps,1); epStep = 0;
 caseId = ""; recentRows = zeros(0,8);  % Steps Return Success Waypoints Timeout Joint Coll Trunc
-startWaypoint = 1;
+startWaypoint = 1; epBarrier = 0; envReward = 0; barrier = 0;   % shared with the nested step/reset
 startedText = nowText(); clockStart = tic; trainSeconds = 0; trainStart = tic; recentWall = zeros(0,2);
 lastCheckpoint = []; checkpointsDone = 0;
 cases = []; counting = false;
@@ -256,7 +256,7 @@ end
         end
         c = cases(randi(numel(cases)));
         [obs,state] = taskReset(model,c,cfg);
-        startWaypoint = 1;
+        startWaypoint = 1; epBarrier = 0;
         if any(variant.shortEpisodes>0)   % one extra draw per episode, only under this variant
             u = rand;
             if u<variant.shortEpisodes(1)
@@ -270,7 +270,7 @@ end
         end
         obs = td3Observe(obs,variant);
         caseId = string(state.caseId);
-        epStep = 0;
+        epStep = 0; epBarrier = 0;
     end
 
     function [obs,reward,done,state] = step(action,state)
@@ -293,6 +293,11 @@ end
                 -w.timeout*state.timeoutEvent];
         end
         assert(abs(sum(terms)-reward)<=1e-9,"td3:reward","Reward terms do not add up at step %d",globalSteps)
+        envReward = reward;   % traces and episodes.csv keep the shared env reward
+        if variant.limitBarrier(1)>0   % run 5: TD3-only soft limit penalty, training reward only
+            barrier = td3LimitBarrier(state.q,model,variant.limitBarrier);
+            reward = reward-barrier; epBarrier = epBarrier+barrier;
+        end
         if mod(globalSteps,20)==0 && ~stopRequested && isfile(paths.stop)
             stopRequested = true; stopReason = "STOP_REQUEST file";
             setStatus("stopping","Stop requested; ending the current episode")
@@ -300,7 +305,7 @@ end
         end
         truncated = ~done && (stageUsed(stage)>=stageSteps(stage) || stopRequested);
         done = done || truncated;
-        rows(epStep,:) = [epStep, old.active, state.error, reward, double(done), state.dwell, ...
+        rows(epStep,:) = [epStep, old.active, state.error, envReward, double(done), state.dwell, ...
             state.previous.', state.q.', state.position.', state.requested.', state.clipped.', ...
             state.candidate.', state.holdEvent, state.waypointEvent, state.successEvent, ...
             state.timeoutEvent, state.completed, stage, episodes+1, globalSteps, before, terms, double(truncated)];
@@ -325,6 +330,9 @@ end
             sum(diff([zeros(1,7);inc],1,1).^2,"all")};
         values = [values, num2cell(sum(r(:,54:61),1)), {n*cfg.dt, toc(clockStart), startWaypoint}];
         appendLine(paths.episodes,csvLine(values))
+        if variant.limitBarrier(1)>0   % run 5: the TD3-only penalty per episode (training return = Return - Barrier)
+            appendLine(fullfile(runDir,"barrier.csv"),csvLine({episodes,globalSteps,epBarrier}))
+        end
         recentRows(end+1,:) = [n sum(r(:,4)) outcome=="success" state.completed outcome=="timeout" ...
             outcome=="joint_limit" outcome=="self_collision" truncated];
         recentWall(end+1,:) = [n trainingSeconds()];

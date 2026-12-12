@@ -12,10 +12,12 @@ function [v,text] = td3Variant(v)
 %                  waypoint 3 (two left), from the case's own safe witness pose; the rest run the full route
 %   timeFloor      0: off. f: the agent sees the time-remaining input (observation 13) as max(value,f),
 %                  in training and evaluation alike; the real timeout is unchanged
+%   limitBarrier   [0 0]: off. [k m]: training reward minus td3LimitBarrier(q) (k per joint at its stop,
+%                  0 beyond m rad inside it). Training only; episodes.csv keeps the shared env return
 arguments
     v (1,1) struct = struct()
 end
-d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0);
+d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0,"limitBarrier",[0 0]);
 bad = setdiff(fieldnames(v),fieldnames(d));
 assert(isempty(bad),"td3:spec","Unknown variant field(s): %s. Allowed: %s", ...
     strjoin(bad,", "),strjoin(fieldnames(d),", "))
@@ -23,6 +25,7 @@ for f = string(fieldnames(v)).'
     d.(f) = v.(f);
 end
 d.shortEpisodes = reshape(double(d.shortEpisodes),1,[]);   % run.json gives a column
+d.limitBarrier = reshape(double(d.limitBarrier),1,[]);
 v = d;
 v.inputScale = logical(v.inputScale); v.actionScale = logical(v.actionScale);
 validateattributes(v.inputScale,{'logical'},{'scalar'},"td3Variant","inputScale")
@@ -31,6 +34,8 @@ validateattributes(v.stage1Pool,{'double'},{'scalar','integer','>=',0,'<=',5000}
 validateattributes(v.shortEpisodes,{'double'},{'numel',2,'>=',0,'<=',1},"td3Variant","shortEpisodes")
 assert(sum(v.shortEpisodes)<=0.5,"td3:spec","Short episodes must stay a minority (at most 0.5 in all)")
 validateattributes(v.timeFloor,{'double'},{'scalar','>=',0,'<',1},"td3Variant","timeFloor")
+validateattributes(v.limitBarrier,{'double'},{'numel',2,'finite','>=',0},"td3Variant","limitBarrier")
+assert(v.limitBarrier(1)==0 || (v.limitBarrier(2)>0 && v.limitBarrier(2)<=0.5),"td3:spec","limitBarrier margin must be in (0, 0.5] rad")
 
 parts = strings(1,0);
 if v.inputScale, parts(end+1) = "input scale"; end
@@ -40,6 +45,7 @@ if any(v.shortEpisodes>0)
     parts(end+1) = sprintf("short episodes %.0f%% one-waypoint, %.0f%% two-waypoint",100*v.shortEpisodes);
 end
 if v.timeFloor>0, parts(end+1) = "time input >= "+v.timeFloor; end
+if v.limitBarrier(1)>0, parts(end+1) = sprintf("joint-limit barrier %g within %g rad",v.limitBarrier); end
 text = "off";
 if ~isempty(parts), text = join(parts,", "); end
 end
