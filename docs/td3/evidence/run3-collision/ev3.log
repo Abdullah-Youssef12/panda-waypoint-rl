@@ -1,0 +1,19 @@
+12-Dec-2026 14:40:34
+    Controller             Metric                Mean           SD    
+    __________    _________________________    _________    __________
+
+      "TD3"       "Success"                            0             0
+      "TD3"       "Waypoints"                          0             0
+      "TD3"       "Return"                       -23.175        2.0346
+      "TD3"       "FinalErrorM"                  0.30326      0.053505
+      "TD3"       "MeanErrorM"                   0.17418      0.041182
+      "TD3"       "MaxErrorM"                    0.30326      0.053505
+      "TD3"       "JointLimit"                         0             0
+      "TD3"       "Collision"                          1             0
+      "TD3"       "MeanIncrementRad"           0.0098007     0.0001196
+      "TD3"       "MaxIncrementRad"                 0.01             0
+      "TD3"       "SquaredActionChangeRad2"    0.0013118    7.5642e-05
+      "TD3"       "SimulatedSeconds"               5.595       0.11414
+      "TD3"       "WallSeconds"                   1.1736        1.3286
+
+EVAL D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-eval-20261212-144122-614 in 129 s

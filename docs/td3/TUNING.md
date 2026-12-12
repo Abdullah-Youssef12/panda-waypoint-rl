@@ -216,3 +216,93 @@ Not chosen:
 **Possible outcomes:**
 - If the actor stays alive and varies with the observation but stages 2 and 3 still reach no waypoint, the decay explained the stillness but not the whole failure. The next question is then generalising from the single stage-1 case, which is a shared curriculum matter for Ahmed.
 - A live actor may move more and hit safety terminations for longer; the check run already shows this early. Safety terminations and saturation are reported per stage and set against run 2's 42, all in its first 10,036 steps. No safety check is changed.
+
+## 8. Run 3 (actor L2 off): result and why it self-collides (written 12 Dec 2026, about 15:00; read-only, no training)
+
+Run 3 is `output/td3-dev-20261212-100303-651`: the §7 spec, launched at 10:03:10. It died at about 11:54. The runner process that owned the MATLAB worker (PID 11172) was cut off, so this was not a fault of the run itself. Its last saved checkpoint is `ckpt-0160083`, and `episodes.csv` ends at step 164,977 after 1,379 episodes. There is no `ckpt-0300000` and no `policy.mat`.
+
+Evidence is in `docs/td3/evidence/run3-collision/`:
+- `coll3.m`, `coll3.log` and `coll3.csv`: the collision analysis, from `episodes.csv` (every episode) and the 70 saved traces (every 20th episode; 65 of them end in self-collision).
+- `sens3.m` and `sens3.log`: `td3_actor_probe` on run 3, plus an input-sensitivity check of the actor.
+- `ev3.log`: the frozen evaluation.
+
+The link pairs come from `checkCollision(..., Exhaustive="on")` on the rejected candidate pose at the last step of each trace. This uses the same tree and skips as `pandaSafety`.
+
+**Outcomes per stage**
+| Stage | Episodes | Self-collision | Joint limit | Truncated | Waypoints (episodes with one) | Median steps at collision (p10–p90) | Median min-error | Median saturation |
+|---|---|---|---|---|---|---|---|---|
+| 1 (one case, 31-001) | 523 | 506 | 16 | 1 | 142 (125) | 112 (110–114) | 0.020 m | 0.47 |
+| 2 | 728 | 694 | 33 | 1 | 5 (5) | 118 (112–124) | 0.066 m | 0.49 |
+| 3 (to 164,977) | 128 | 128 | 0 | 0 | 0 | 117 (111–123) | 0.103 m | 0.52 |
+
+Over the run, 1,328 of 1,379 episodes end in self-collision. In stages 1 and 2 it is 1,200 of 1,251.
+
+**Answers**
+1. **Link pairs:** every self-collision is the wrist folding onto link 5. In the 65 collision traces, the pairs are `panda_link5`/`panda_link7` in 57 and `panda_link5`/`panda_hand` in 8. The 8 link5/hand cases are all early stage-1 episodes (40 to 180); every trace from episode 200 onward is link5/link7.
+2. **Joints driving into it:**
+   - The greedy action is almost a fixed sign pattern at the bound: **(+, +, −, +, +, −, +)**.
+   - Over the last 20 steps before contact, every joint is at the ±0.01 rad bound in 39–51% of steps. This includes exploration noise, so the split is about half.
+   - The net move over those 20 steps is +0.16, +0.16, −0.18, +0.18, +0.14, −0.18, +0.14 rad for joints 1–7. Joints 2, 4 and 3, 6 hold the same sign in 100% of the traces.
+   - The fold comes from joint 6 running down from its start of 1.50 rad (median 0.48 rad at contact) while joint 4 rises and joint 5 rotates. Seven joints moving at about 0.009 rad per step reach the fold after about 110 steps from the shared start posture. That is why the collision step is so tight: 110–114 in stage 1.
+   - No joint is at a position limit at contact. The median contact posture is q = (1.02, 0.29, −1.01, −1.23, 0.98, 0.48, 1.89) rad.
+3. **Reaching or passing:** the collision happens after the target is passed, not on the way to it:
+   - In the traces, the error is smallest at a median of 9% of the episode, about step 10.
+   - It then grows in every one of the 65 traces: from a median 0.212 m 20 steps before contact to 0.259 m at contact, a mean slope of +2.5 mm per step.
+   - The active waypoint at contact is still the first in 59 of the 65 traces.
+4. **Steps into the episode:** the median is 112 steps (5.6 s) in stage 1 and 117–118 in stages 2 and 3. The earliest is step 59 and the latest step 279.
+5. **Stage 1's 142 waypoints are all followed by a crash in the same episode.** All 125 episodes that reached a waypoint (108 with one, 17 with two) end in self-collision, at a median of step 111. Stage 1's single case puts the first waypoint about 4 cm along the fixed sweep. The sweep passes through it and holds long enough to count, then carries on into the fold.
+
+**What the actor does** (`sens3.log`, frozen and noise-free, on the 10 seed-201 start observations):
+- **Pre-registered mechanism check (§7 item 1):**
+  - At `ckpt-0060000`: norm 22.1 and |a| 0.0095 pass, but the spread of 4.2e-6 rad **fails**, so the actor is alive but constant.
+  - At `ckpt-0150000`: norm 32.1, |a| 0.0089 and spread 0.0022 **all pass**.
+  - `ckpt-0300000` does not exist, because the run died.
+  - So actor L2 explains why the actor's weights collapsed in runs 1 and 2. That is the §7 hypothesis, and it is supported. But the outcome §7 called "alive but ignores its input" also appeared, at 60k.
+- **At `ckpt-0160083`:**
+  - Joints 1, 4, 5 and 6 output the same bound value (+, +, +, −) on all 10 cases.
+  - Swapping the target error between cases changes the action by 2.0e-3 rad on average, and swapping q by 8.1e-4.
+  - **Reversing the target error leaves the action with cosine 0.85 to the original.** A policy that read the target direction would roughly reverse its move.
+  - Cosine with the joint direction that reduces the error is 0.11.
+  - The target-error inputs are about 0.05 m in size, against about 0.8 rad for the joint angles. The network has no input normalisation (`rlTD3Agent` defaults).
+  - The previous-increment and index/dwell/time inputs are identical at every start, so the swap check says nothing about them.
+- The critic's Q(s, 0) falls to −13 by 150k, against −3.1 in run 2. Its action slope is 0.19–0.21 at the bound's scale, against at most 6e-6 in run 2, so the critic is no longer flat.
+
+**Frozen seed-201 evaluation of `ckpt-0160083`** (`td3_evaluate`, `output/td3-eval-20261212-144122-614`, 129 s). It ran against the same 10 cases as runs 1 and 2; seed 301 was not used.
+
+| Case | Run 1 (policy, 300k) end, final error m | Run 2 (policy, 300k) end, final error m | Run 3 (ckpt-0160083) end, final error m, time s |
+|---|---|---|---|
+| 201-001 | timeout, 0.1057 | timeout, 0.1048 | self_collision, 0.3216, 5.50 |
+| 201-002 | timeout, 0.0851 | timeout, 0.0830 | self_collision, 0.3113, 5.45 |
+| 201-003 | timeout, 0.1335 | timeout, 0.1380 | self_collision, 0.2766, 5.80 |
+| 201-004 | timeout, 0.1304 | timeout, 0.1293 | self_collision, 0.3687, 5.50 |
+| 201-005 | timeout, 0.0913 | timeout, 0.0926 | self_collision, 0.2923, 5.65 |
+| 201-006 | timeout, 0.1436 | timeout, 0.1366 | self_collision, 0.4120, 5.55 |
+| 201-007 | timeout, 0.0614 | timeout, 0.0675 | self_collision, 0.2525, 5.60 |
+| 201-008 | timeout, 0.1084 | timeout, 0.1096 | self_collision, 0.2976, 5.50 |
+| 201-009 | timeout, 0.0769 | timeout, 0.0815 | self_collision, 0.2416, 5.70 |
+| 201-010 | timeout, 0.0715 | timeout, 0.0752 | self_collision, 0.2585, 5.70 |
+
+Notes on the table:
+- Every case has 0 waypoints and 0 successes in all three runs.
+- Run 3's mean |increment| is 0.0098 rad, against 1.4e-5 for run 1 and 5.3e-6 for run 2.
+- Run 3's final error is also its maximum in every case, so it moves away from the first waypoint and does not come back.
+
+**Against the §7 reading:**
+1. Mechanism: partly met; see above.
+2. Fix: met only to the letter. Stage 2 reached 5 waypoints, which meets "at least one". Stage 3 reached none in its 128 episodes, and all 5 stage-2 waypoint episodes still crashed.
+3. Frozen evaluation:
+   - successes 0/10, the same as both baselines;
+   - timeouts 0/10, but these are safety terminations, which is worse;
+   - waypoints 0;
+   - self-collisions **10/10, against 0/10**, which is worse;
+   - median final error **0.295 m, against 0.0985 and 0.0987 m**, which is worse.
+4. Ranking: training waypoints 147 by step 165k (run 2: 66 over 300k). Stage-3 median min-error 0.103 m (run 2: 0.096 m).
+
+**Reading:** removing actor L2 turned a dead, still policy into a live open-loop sweep. It is about the same full-speed motion whatever the target, and it ends in the same wrist fold after about 112 steps. Stage 1 rewards that sweep, because its single case puts the first waypoint on the sweep's path. The stage-1 waypoints therefore come from memorising one motion, not from reaching. This answers §7's open question about generalising from the single stage-1 case: the actor learned the case, not the task.
+
+**Recommended next change, TD3-only: normalise the actor's and critics' observation inputs.**
+- **The change:** a fixed per-input scale on the 20 observations, so that the target error (about 0.05 m) and the previous increment (at most 0.01 rad) reach the network at a size comparable to the joint angles. For example, divide them by 0.1 m and 0.01 rad, inside the TD3 networks.
+- **Why this one:** the strongest measured fact is that the actor barely reads the target error: reversing it changes the action by only a cosine of 0.85.
+- **Labelling:** this is TD3-only. The environment's observations, the reward and SAC stay as they are. It needs a TD3 network builder under `src/td3/` instead of the shared `makeTD3`, so the "same interface and hidden width as SAC" line in `makeTD3` stays true only for the hidden width. §7 listed this change as not chosen for that reason; Ahmed should confirm.
+- **What it does not address:** the stage-1 single case still rewards one memorised motion. If normalisation does not make the actor follow the target, the next lever is the curriculum. That is env/curriculum, shared with SAC, and Ahmed's call.
+- **No safety check is changed or proposed.**
