@@ -1,0 +1,22 @@
+﻿Command: matlab -batch "startup; addpath(fullfile(pwd,'tests','td3')); report=checkTD3LaunchContinue;"
+Started: 2026-12-12T05:57:17.7224385+02:00
+Concurrency: no existing MATLAB or long training process at launch. The requested S2 test runs its coordinator and one background test worker at a time.
+Scope: only checkTD3LaunchContinue may launch/stop/continue its disposable smoke workers and background-evaluate them. No separate training command; full runs 1 and 2 are untouched.
+
+ans = 
+
+    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-055723-170\STOP_REQUEST"
+
+           stopped: "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-055723-170"
+    stopCheckpoint: "ckpt-0000020"
+         continued: "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-smoke-20261212-055754-508"
+              kind: "continue-nonexact"
+         preflight: "continue-nonexact from td3-smoke-20261212-055723-170/ckpt-0000020; mid-stage or stop checkpoint: train() restarts inside stage 1"
+        evaluation: "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-eval-20261212-055830-784"
+         successes: 0
+
+Finished: 2026-12-12T05:59:18.5493586+02:00
+Exit code: 0
+Result: PASS
+
+Concurrency note after completion: independent check3/dev MATLAB work began after this test launched; timings overlap. See S2-concurrency-0558.log. Correct folder identification: stopped parent 055723-170; continued worker 055754-508. Native assertions PASS; no rerun/fix.
