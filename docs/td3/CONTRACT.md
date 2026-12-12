@@ -48,6 +48,7 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
   source/                  copies of the TD3 code and config at start, git status and uncommitted diff
   emergency/               only after a training error: agent.mat + emergency.json, NOT resumable
   worker.log               console of a background run (td3_launch only)           [G2]
+  worker.pid               process id of the background worker (td3_launch only)   [G2]
 ```
 
 `output/td3-cache/` is not a run: it holds cached training cases (`cases-<hash>.mat`, keyed by the shared-source hash, seed, count, stage and configuration) and is skipped by `td3_list_runs`. Folders that `train_agent("td3",...)` writes also start with `td3-smoke-`; they have no `state.json`, and `td3_list_runs` labels them `train_agent`.
@@ -87,7 +88,7 @@ output/td3-<mode>-<runid>/            mode = smoke | dev ; runid = yyyyMMdd-HHmm
 
 ## 4. `state.json` (polled by the app) [G1]
 
-Written to `state.json.tmp`, then moved over `state.json`, so a reader never sees half a file. It's rewritten at the end of every episode, at every status change and at every checkpoint. When training is running, that's at least once every ~10 s.
+Written to `state.json.tmp`, then moved over `state.json`, so a reader never sees half a file. `td3_launch` writes the first `starting` state (via its own `state.json.launch.tmp`) before the worker process exists and never writes it after the worker starts, except `failed` when the process cannot start; from then on `td3_train` is the only writer. That launcher state has no `pid`; `td3_run_state` reads it from `worker.pid`. It's rewritten at the end of every episode, at every status change and at every checkpoint. When training is running, that's at least once every ~10 s.
 
 ```json
 {
@@ -115,7 +116,7 @@ Written to `state.json.tmp`, then moved over `state.json`, so a reader never see
 - `trainingSeconds` is time spent inside `train()` only. `wallSeconds` also counts building each stage's cases, which takes 2–5 min per stage (`sampleCases` validates every case).
 - `stepsPerSecond` covers the last 20 episodes: env steps ÷ training seconds, so it includes learning time but not case building.
 - `lastCheckpoint` is `null` until the first checkpoint exists.
-- **Interrupted:** the backend can't write this state when MATLAB dies. `td3_run_state` reports `status = "interrupted"` when the file says `running` or `stopping`, `updatedAt` is older than 120 s, and process `pid` no longer exists. The app should show that and offer **Resume from checkpoint**, never "completed".
+- **Interrupted:** the backend can't write this state when MATLAB dies. `td3_run_state` reports `status = "interrupted"` when the file says `starting`, `running` or `stopping`, `updatedAt` is older than 120 s, and process `pid` (or `worker.pid`) no longer exists. The app should show that and offer **Resume from checkpoint**, never "completed".
 - `stopped` means the run ended early on request with a valid stop checkpoint. `completed` means every stage used its full budget and `policy.mat` exists. `failed` means an error. `error` holds the message, and the newest valid checkpoint is still listed in the manifest.
 
 ## 5. `episodes.csv` — one row per training episode [G1]
@@ -234,10 +235,12 @@ All functions are on the path after `startup`. "Blocking" means the call returns
 | `spec = td3_run_spec(runDir)` | The validated spec a run started with (`spec.mat`), to copy, edit or resume from (set `resumeFrom`) | instant | G2 |
 | `runDir = td3_launch(spec)` | Creates the run folder and `state.json` (`starting`), then starts a separate background MATLAB process running `td3_train`. Returns at once | no | G2 |
 | `td3_request_stop(runDir)` | Creates `STOP_REQUEST` | instant | G2 |
-| `s = td3_run_state(runDir)` | Reads `state.json` and adds `interrupted`, `stale`, `ageSeconds`, `checkpointAgeSeconds`, `stopFile` and `hasPolicy`. With no `state.json` it returns `status = "missing"`; with a damaged one, `status = "unreadable"` and the reason in `message` | instant | G1 |
-| `runs = td3_list_runs()` | Table of `output/td3-*` runs: `RunId, Mode, Name, Status, GlobalSteps, Budget, LastCheckpoint, StartedAt, Folder`, newest first. Status comes from `td3_run_state`, so it can be `interrupted` | instant | G1 |
-| `ck = td3_checkpoints(runDir)` | Table of the valid manifest entries | instant | G2 |
-| `evalDir = td3_evaluate(source)` | Frozen greedy rollouts on the 10 development cases (seed 201, stage-3 sampling, `evaluateCases`). `source` = a finished run folder (uses its `policy.mat`) or a checkpoint folder. Refuses a run whose config (with its reward overrides) or shared task code differs from today's (`td3CheckIdentity`). No exploration, no learning, nothing written into the run. Writes a new `output/td3-eval-<stamp>/` with `cases.mat`, the per-case traces, `episodes.csv`, `summary.csv` and `eval.json` (`td3-eval/1`, including `identity` with the run's and today's TD3 code digests) | yes, ~1–2 min | written; **native run pending** (first run: the frozen seed-201 evaluation of the 300k run) |
+| `s = td3_run_state(runDir)` | Reads `state.json` and adds `interrupted`, `stale`, `ageSeconds`, `checkpointAgeSeconds`, `stopFile` and `hasPolicy`. With no `state.json` it returns `status = "missing"`; with one that cannot be parsed, lacks a required field (`runId, mode, name, status, globalSteps, budget, lastCheckpoint, startedAt, updatedAt`) or has a bad date, `status = "unreadable"` and the reason in `message` | instant | G1 |
+| `runs = td3_list_runs()` | Table of `output/td3-*` training runs (not `td3-cache`, not `td3-eval-*`): `RunId, Mode, Name, Status, GlobalSteps, Budget, LastCheckpoint, StartedAt, Folder`, newest first. Status comes from `td3_run_state`, so it can be `interrupted`; a folder whose records cannot be used is listed as `unreadable` and the other runs still load | instant | G1 |
+| `ck = td3_checkpoints(runDir)` | Table of the valid manifest entries. An unreadable `manifest.json` raises `td3:checkpoints`; a malformed entry is skipped with a warning | instant | G2 |
+| `evalDir = td3_evaluate(source, EvalFolder="")` | Blocking. Frozen greedy rollouts on the 10 development cases (seed 201, stage-3 sampling, `evaluateCases`). `source` = a finished run folder (uses its `policy.mat`) or a checkpoint folder. Refuses a run whose config (with its reward overrides) or shared task code differs from today's (`td3CheckIdentity`). No exploration, no learning, nothing written into the run. Writes a new `output/td3-eval-<stamp>/` with `cases.mat`, the per-case traces, `episodes.csv`, `summary.csv` and `eval.json` (`td3-eval/1`, including `identity` with the run's and today's TD3 code digests), plus `eval-state.json` (`td3-eval-state/1`: `running`, then `completed` or `failed` with the error). `EvalFolder` is set only by `td3_evaluate_launch`; plain `td3_evaluate(source)` is unchanged | yes, ~1–2 min | native check passed on a 2000-step test run (57 s); the 300k evaluation is the runner's |
+| `evalDir = td3_evaluate_launch(runDir, checkpointId="")` | Nonblocking: the GUI's Evaluate path. `""` = the run's `policy.mat`, else a verified checkpoint id from `td3_checkpoints`. Refuses a changed config or shared code before making a folder. Returns once `output/td3-eval-<stamp>/` has `eval-state.json` (`starting`) and `worker.pid`; a background MATLAB runs `td3_evaluate(source, EvalFolder=evalDir)` and writes `worker.log` | no | written; native check in `checkTD3LaunchContinue` (runner, after the 300k run) |
+| `evals = td3_list_evals()` | Index of `output/td3-eval-*`, newest first: `EvalId, Status, RunId, Checkpoint, Successes, Cases, Waypoints, MedianFinalErrorM, CreatedAt, Message, Folder`. Status: `starting`, `running`, `completed`, `failed`, `interrupted` (worker process gone) or `unreadable`. Older folders without `eval-state.json` count as `completed` only when `eval.json` exists. Never runs or invents an evaluation | instant | native check passed |
 | `replay = td3_replay(source, which, Parent=[])` | Owned by the GUI (Hephaestus): see the header of `scripts/td3/td3_replay.m`, which is authoritative. Reads saved traces only (an evaluation folder from `td3_evaluate`, case `which`); no rollouts, no media files | — | GUI side |
 
 ### Run spec fields (`td3RunSpec`)

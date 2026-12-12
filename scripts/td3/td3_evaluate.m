@@ -1,42 +1,62 @@
-function evalDir = td3_evaluate(source)
+function evalDir = td3_evaluate(source,options)
 % Frozen greedy evaluation of a TD3 run or checkpoint on the 10 tuning-seed cases (cfg.tuningSeed).
 % Same cases and rollout as evaluate("tuning"). The final evaluation seed is never used here.
 % source: a finished run folder (its policy.mat) or a checkpoint folder.
 % Refuses a run whose config or shared task code differs from today's (td3CheckIdentity); the run's and
 % today's TD3 code digests are recorded in eval.json.
+% EvalFolder (optional, set by td3_evaluate_launch): the folder made for this evaluation. Plain
+% td3_evaluate(source) is unchanged. Status goes to eval-state.json: running, then completed or failed.
 arguments
     source (1,1) string
+    options.EvalFolder (1,1) string = ""
 end
-cfg = projectConfig;
-if isfile(fullfile(source,"policy.mat"))
-    agent = load(fullfile(source,"policy.mat")).agent;
-    runDir = source; checkpoint = "policy.mat";
-else
-    [agent,ck,folder] = td3LoadCheckpoint(source);
-    runDir = fileparts(fileparts(folder)); checkpoint = string(ck.id);
-end
-run = jsondecode(fileread(fullfile(runDir,"run.json")));
-identity = td3CheckIdentity(run);   % before anything is measured
-if isfield(run,"rewardOverrides")   % score with the reward the agent was trained on
-    for key = string(fieldnames(run.rewardOverrides)).'
-        cfg.reward.(key) = run.rewardOverrides.(key);
+evalDir = options.EvalFolder;
+try
+    cfg = projectConfig;
+    if isfile(fullfile(source,"policy.mat"))
+        agent = load(fullfile(source,"policy.mat")).agent;
+        runDir = source; checkpoint = "policy.mat";
+    else
+        [agent,ck,folder] = td3LoadCheckpoint(source);
+        runDir = fileparts(fileparts(folder)); checkpoint = string(ck.id);
     end
-end
-seed = cfg.tuningSeed;
-assert(seed~=cfg.evaluationSeed,"td3:eval","The final evaluation seed is reserved")
+    run = jsondecode(fileread(fullfile(runDir,"run.json")));
+    identity = td3CheckIdentity(run);   % before anything is measured
+    if isfield(run,"rewardOverrides")   % score with the reward the agent was trained on
+        for key = string(fieldnames(run.rewardOverrides)).'
+            cfg.reward.(key) = run.rewardOverrides.(key);
+        end
+    end
+    seed = cfg.tuningSeed;
+    assert(seed~=cfg.evaluationSeed,"td3:eval","The final evaluation seed is reserved")
 
-model = pandaModel(cfg);
-cases = sampleCases(model,cfg,seed,10,3);
-evalDir = string(makeRunFolder("td3-eval"));
-save(fullfile(evalDir,"cases.mat"),"cases","cfg")
-[results,summary] = evaluateCases({frozenController(agent)},"TD3",model,cfg,cases,evalDir);
-info = struct("schema","td3-eval/1","runId",run.runId,"runName",run.name,"source",source, ...
-    "checkpoint",checkpoint,"seed",seed,"cases",numel(cases),"policy","greedy (no exploration)", ...
-    "reward",cfg.reward,"rewardDiffersFromShared",~isequal(cfg.reward,projectConfig().reward), ...
-    "successes",sum(results.Success),"waypoints",sum(results.Waypoints), ...
-    "jointLimits",sum(results.JointLimit),"collisions",sum(results.Collision), ...
-    "medianFinalErrorM",median(results.FinalErrorM),"sharedSource",sharedSourceFingerprint,"identity",identity, ...
-    "matlab",version,"createdAt",string(datetime("now","Format","yyyy-MM-dd'T'HH:mm:ss")));
-writelines(string(jsonencode(info,PrettyPrint=true)),fullfile(evalDir,"eval.json"))
-disp(summary)
+    if evalDir==""
+        evalDir = string(makeRunFolder("td3-eval"));
+    else
+        assert(isfolder(evalDir) && ~isfile(fullfile(evalDir,"eval.json")) && ~isfile(fullfile(evalDir,"cases.mat")), ...
+            "td3:eval","%s is not an unused evaluation folder",evalDir)
+    end
+    td3EvalState(evalDir,"running","Greedy rollouts on the 10 tuning cases", ...
+        struct("source",source,"runId",run.runId,"checkpoint",checkpoint,"pid",matlabProcessID))
+    model = pandaModel(cfg);
+    cases = sampleCases(model,cfg,seed,10,3);
+    save(fullfile(evalDir,"cases.mat"),"cases","cfg")
+    [results,summary] = evaluateCases({frozenController(agent)},"TD3",model,cfg,cases,evalDir);
+    info = struct("schema","td3-eval/1","runId",run.runId,"runName",run.name,"source",source, ...
+        "checkpoint",checkpoint,"seed",seed,"cases",numel(cases),"policy","greedy (no exploration)", ...
+        "reward",cfg.reward,"rewardDiffersFromShared",~isequal(cfg.reward,projectConfig().reward), ...
+        "successes",sum(results.Success),"waypoints",sum(results.Waypoints), ...
+        "jointLimits",sum(results.JointLimit),"collisions",sum(results.Collision), ...
+        "medianFinalErrorM",median(results.FinalErrorM),"sharedSource",sharedSourceFingerprint,"identity",identity, ...
+        "matlab",version,"createdAt",string(datetime("now","Format","yyyy-MM-dd'T'HH:mm:ss")));
+    writelines(string(jsonencode(info,PrettyPrint=true)),fullfile(evalDir,"eval.json"))
+    td3EvalState(evalDir,"completed",sprintf("%d/%d cases succeeded",info.successes,info.cases), ...
+        struct("source",source,"runId",run.runId,"checkpoint",checkpoint))
+    disp(summary)
+catch err
+    if evalDir~=""
+        try td3EvalState(evalDir,"failed","Evaluation failed",struct("source",source,"error",string(err.message))); catch; end
+    end
+    rethrow(err)
+end
 end

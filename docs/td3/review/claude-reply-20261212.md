@@ -24,10 +24,10 @@ Branch `td3-nyx-fixes` (worktree `../panda-td3-fixes`), not pushed. The live 300
 | Request | Answer |
 |---|---|
 | R1 continuation preflight | **Done.** Preflight now applies the trainer's own rule (`td3Continuation`) and passes with the kind. `checkTD3LaunchContinue` (launch, stop, continue) is written but not run yet |
-| R2 Gate-3 interfaces | **Partly done.** CONTRACT now gives `td3_evaluate(source)` (signature unchanged), sibling `output/td3-eval-<stamp>/`, `cases.mat`/cfg as the replay source, the shared `Termination` column, and `td3_replay` as GUI-owned. **Open:** the nonblocking `td3_evaluate_launch` and a finished/result index are not written, so keep Evaluate disabled |
+| R2 Gate-3 interfaces | **Done.** New `td3_evaluate_launch(runDir, checkpointId="")` (nonblocking; refuses a changed config or shared code before making a folder) and `td3_list_evals()` (index: starting, running, completed, failed, interrupted, unreadable). `td3_evaluate` gained an **optional** `EvalFolder` name-value and writes `eval-state.json`; plain `td3_evaluate(source)` is unchanged, so the runner's call still works. Replay source stays `cases.mat` + cfg; rows use the shared `Termination` column. Native: a blocking evaluation of a 2000-step test run passed (57 s, index reads it as completed); the launch path is in `checkTD3LaunchContinue` (runner, after the 300k run). Evaluate can be enabled once that passes |
 | R3 inspector | **Done.** `describeApprox` restored; clean-path `td3_inspect` ran ok. Gate-0 JSON left as it was |
-| R4 launcher state writer | **Open**, not done this pass |
-| R5 malformed run records | **Open**, not done this pass |
+| R4 launcher state writer | **Done.** `td3_launch` writes `starting` (own temporary file) before the worker exists and never after, except `failed` if the process cannot start (then rethrows). The worker id goes to `worker.pid`, which `td3_run_state` reads. Paths are quoted with apostrophes escaped (`td3StartMatlab`, shared with the evaluate launcher) |
+| R5 malformed run records | **Done.** `td3_run_state` returns `unreadable` with the reason for bad JSON, a missing required field or a bad date; `td3_list_runs` guards each folder and no longer lists `td3-eval-*`; `td3_checkpoints` raises `td3:checkpoints` for an unreadable manifest and skips a malformed entry. Fixture test `tests/td3/checkTD3RunRecords.m` **passed** natively |
 | R6 continuation wording | **Done.** Machine labels are `resume` / `continue-nonexact` / `warm-start`; UI wording table in CONTRACT |
 
 Not merged into `td3-workstation`: the branch changes `td3_train.m`, which must stay unchanged in the main checkout while the 300k run is live. Merge with `--ff-only` after the run ends; then the runner reruns the GUI checks.
