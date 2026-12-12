@@ -1,0 +1,695 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "title": "TD3 Operator Guide",
+    "file": "TD3_Operator_Guide.html",
+    "sha256": "319d76483821173a034e0339bda78f47972ee588dd4678178744aaa50e903c64",
+    "date": "2026-12-11"
+  },
+  "workflow": "Monitor → replay → diagnose → change one thing → retest.",
+  "notice": "Decision cards are hypotheses, not automatic diagnoses. Compare frozen policies on identical development cases; never tune using final seed 301.",
+  "rules": [
+    {
+      "title": "Learning is progressing",
+      "tag": "Continue",
+      "paragraphs": [
+        "Frozen evaluation improves, completion increases and failures do not worsen materially. Keep settings unchanged and let the next block finish."
+      ],
+      "id": "learning-is-progressing",
+      "label": "Continue",
+      "icon": "✓"
+    },
+    {
+      "title": "Learning stalls",
+      "tag": "Inspect",
+      "paragraphs": [
+        "At a planned review boundary, compare the last few checkpoints on identical development cases. Replay a representative failure; use the cards below."
+      ],
+      "id": "learning-stalls",
+      "label": "Investigate",
+      "icon": "?"
+    },
+    {
+      "title": "Run is invalid or unstable",
+      "tag": "Stop safely",
+      "paragraphs": [
+        "Nonfinite values, failed assertions, wrong config, missing evidence or a persistent severe regression: request a safe stop, preserve valid checkpoints and logs, then diagnose. A single expected simulated collision is not an emergency."
+      ],
+      "id": "run-is-invalid-or-unstable",
+      "label": "Stop safely",
+      "icon": "!"
+    }
+  ],
+  "phases": [
+    {
+      "title": "Design",
+      "tag": "",
+      "paragraphs": [
+        "You: choose a named experiment, scope, seed, budget and success criteria; approve the configuration.",
+        "MATLAB: validate dimensions, bounds and settings; initialize TD3; store the config.",
+        "Done when: configuration and preflight pass."
+      ],
+      "id": "design"
+    },
+    {
+      "title": "Smoke test",
+      "tag": "",
+      "paragraphs": [
+        "You: check that results are plausible, not that the robot is already successful.",
+        "MATLAB: train briefly; record learning updates, actions, failures and runtime.",
+        "Done when: training and logging execute and checkpoint loads."
+      ],
+      "id": "smoke-test"
+    },
+    {
+      "title": "Train and observe",
+      "tag": "",
+      "paragraphs": [
+        "You: review checkpoint trends; work elsewhere between reviews.",
+        "MATLAB: collect experience, update networks, log metrics and save checkpoints.",
+        "Done when: block budget or approved stopping criterion is reached."
+      ],
+      "id": "train-and-observe"
+    },
+    {
+      "title": "Replay and diagnose",
+      "tag": "",
+      "paragraphs": [
+        "You: compare noisy training with greedy replay. Select a failure pattern, then test a hypothesis.",
+        "MATLAB: run frozen policies on identical development cases; save full traces.",
+        "Done when: a likely cause is supported by evidence."
+      ],
+      "id": "replay-and-diagnose"
+    },
+    {
+      "title": "Adjust and compare",
+      "tag": "",
+      "paragraphs": [
+        "You: approve one justified change and decide fresh run vs. continuation.",
+        "MATLAB: clone config, record differences, run controlled tests and compare checkpoints.",
+        "Done when: evidence supports keeping or rejecting the change."
+      ],
+      "id": "adjust-and-compare"
+    },
+    {
+      "title": "Freeze and evaluate",
+      "tag": "",
+      "paragraphs": [
+        "You: approve the frozen policy and assessment setup; interpret results and request Nyx review before submission.",
+        "MATLAB: disable exploration/learning, evaluate held-out cases and export evidence.",
+        "Done when: results are reproducible and reviewed; only Ahmed accepts submission."
+      ],
+      "id": "freeze-and-evaluate"
+    }
+  ],
+  "diagnostics": [
+    {
+      "title": "Robot barely moves",
+      "tag": "Movement",
+      "paragraphs": [
+        "Inspect: actor output, requested and applied increments, noise scale, clipping and distance error.",
+        "Decision: if actor output or noise is near zero away from goals, check scaling first; then test a modest noise change. If holding a target, zero action may be correct.",
+        "Verify: movement and target approach improve without excess failures."
+      ],
+      "id": "robot-barely-moves",
+      "inspect": "actor output, requested and applied increments, noise scale, clipping and distance error.",
+      "decision": "if actor output or noise is near zero away from goals, check scaling first; then test a modest noise change. If holding a target, zero action may be correct.",
+      "verify": "movement and target approach improve without excess failures.",
+      "metrics": "Actor output; requested/applied joint increments (rad); active-target error (m); saturation fraction"
+    },
+    {
+      "title": "Joints constantly saturate",
+      "tag": "Movement",
+      "paragraphs": [
+        "Inspect: fraction of joint increments at ±0.01 rad; compare training and greedy actions. Inspect actual exploration and target-noise units.",
+        "Decision: if saturation comes from exploration, test reduced noise; if greedy actions saturate, inspect actor output scaling and critic learning.",
+        "Verify: less saturation, equal or better completion."
+      ],
+      "id": "joints-constantly-saturate",
+      "inspect": "fraction of joint increments at ±0.01 rad; compare training and greedy actions. Inspect actual exploration and target-noise units.",
+      "decision": "if saturation comes from exploration, test reduced noise; if greedy actions saturate, inspect actor output scaling and critic learning.",
+      "verify": "less saturation, equal or better completion.",
+      "metrics": "Actor output; requested/applied joint increments (rad); active-target error (m); saturation fraction"
+    },
+    {
+      "title": "Robot moves away from target",
+      "tag": "Direction",
+      "paragraphs": [
+        "Inspect: target offset sign, active target, distance before/after, reward terms and critic estimates.",
+        "Decision: validate reward/observation implementation before tuning; if correct, investigate scaling or learning rates.",
+        "Verify: frozen policy reduces active-target error on fixed cases."
+      ],
+      "id": "robot-moves-away-from-target",
+      "inspect": "target offset sign, active target, distance before/after, reward terms and critic estimates.",
+      "decision": "validate reward/observation implementation before tuning; if correct, investigate scaling or learning rates.",
+      "verify": "frozen policy reduces active-target error on fixed cases.",
+      "metrics": "Active target; distance before/after (m); reward components; critic Q estimates"
+    },
+    {
+      "title": "Reaches target but shakes",
+      "tag": "Dwell",
+      "paragraphs": [
+        "Inspect: dwell counter, tolerance crossings and seven actions; compare noisy and greedy replays.",
+        "Decision: if greedy holds but noisy fails, test exploration decay; if both fail, inspect the learned policy and dwell incentives.",
+        "Verify: ten consecutive valid intervals and improved completion."
+      ],
+      "id": "reaches-target-but-shakes",
+      "inspect": "dwell counter, tolerance crossings and seven actions; compare noisy and greedy replays.",
+      "decision": "if greedy holds but noisy fails, test exploration decay; if both fail, inspect the learned policy and dwell incentives.",
+      "verify": "ten consecutive valid intervals and improved completion.",
+      "metrics": "Dwell intervals (0-10); tolerance crossings; seven joint increments (rad)"
+    },
+    {
+      "title": "Fails after waypoint 1",
+      "tag": "Sequence",
+      "paragraphs": [
+        "Inspect: target switch, dwell reset, remaining time, error and action trace per waypoint.",
+        "Decision: check environment transition first; then compare failures across case diversity and curriculum stages.",
+        "Verify: later waypoint completion rises on fixed development cases."
+      ],
+      "id": "fails-after-waypoint-1",
+      "inspect": "target switch, dwell reset, remaining time, error and action trace per waypoint.",
+      "decision": "check environment transition first; then compare failures across case diversity and curriculum stages.",
+      "verify": "later waypoint completion rises on fixed development cases.",
+      "metrics": "Waypoints completed (0-4); target switch; remaining simulated time (s)"
+    },
+    {
+      "title": "Frequent self-collision or limit failures",
+      "tag": "Constraints",
+      "paragraphs": [
+        "Inspect: failure type, rejected candidate, joint angles, action magnitude and noise.",
+        "Decision: validate constraints; test exploration adjustments if excessive noise is causal. Do not disable safety checks. Shared reward changes require team review.",
+        "Verify: fewer violations without merely learning to remain stationary."
+      ],
+      "id": "frequent-self-collision-or-limit-failures",
+      "inspect": "failure type, rejected candidate, joint angles, action magnitude and noise.",
+      "decision": "validate constraints; test exploration adjustments if excessive noise is causal. Do not disable safety checks. Shared reward changes require team review.",
+      "verify": "fewer violations without merely learning to remain stationary.",
+      "metrics": "Rejected candidates; joint-limit margin (rad); collision/limit outcomes"
+    },
+    {
+      "title": "Reward rises but success stays zero",
+      "tag": "Reward",
+      "paragraphs": [
+        "Inspect: reward breakdown, waypoints completed, dwell, timeouts and greedy trajectories.",
+        "Decision: identify whether progress reward is masking incomplete tasks. Discuss shared reward design if the pattern persists.",
+        "Verify: task completion improves, not just return."
+      ],
+      "id": "reward-rises-but-success-stays-zero",
+      "inspect": "reward breakdown, waypoints completed, dwell, timeouts and greedy trajectories.",
+      "decision": "identify whether progress reward is masking incomplete tasks. Discuss shared reward design if the pattern persists.",
+      "verify": "task completion improves, not just return.",
+      "metrics": "Episode return; reward components; completion; timeouts"
+    },
+    {
+      "title": "Training is slow",
+      "tag": "Runtime",
+      "paragraphs": [
+        "Inspect: steps per wall second, reset-route validation, collision-check time, network update time and rendering overhead.",
+        "Decision: disable rendering, reduce logging frequency or profile bottlenecks. Do not skip constraint checks or silently change task semantics.",
+        "Verify: faster throughput with matching validation results."
+      ],
+      "id": "training-is-slow",
+      "inspect": "steps per wall second, reset-route validation, collision-check time, network update time and rendering overhead.",
+      "decision": "disable rendering, reduce logging frequency or profile bottlenecks. Do not skip constraint checks or silently change task semantics.",
+      "verify": "faster throughput with matching validation results.",
+      "metrics": "Environment steps / wall second; reset, constraint and update timings (s)"
+    },
+    {
+      "title": "Training succeeds; unseen cases fail",
+      "tag": "Generalization",
+      "paragraphs": [
+        "Inspect: fixed tuning cases vs. training routes, outcome by stage and waypoint, distances and start distributions.",
+        "Decision: test more diverse training cases or revise curriculum with team agreement. Never tune using reserved final cases.",
+        "Verify: development holdout performance improves across seeds."
+      ],
+      "id": "training-succeeds-unseen-cases-fail",
+      "inspect": "fixed tuning cases vs. training routes, outcome by stage and waypoint, distances and start distributions.",
+      "decision": "test more diverse training cases or revise curriculum with team agreement. Never tune using reserved final cases.",
+      "verify": "development holdout performance improves across seeds.",
+      "metrics": "Frozen development completion and errors by case/stage; case IDs"
+    },
+    {
+      "title": "NaN, crash, missing logs or wrong config",
+      "tag": "Integrity",
+      "paragraphs": [
+        "Inspect: exact error, last good checkpoint, source/config hash, disk and runtime logs.",
+        "Decision: stop safely; preserve evidence. Fix the cause and rerun smoke validation before resuming.",
+        "Verify: clean smoke run, checkpoint reload, correct counters."
+      ],
+      "id": "nan-crash-missing-logs-or-wrong-config",
+      "inspect": "exact error, last good checkpoint, source/config hash, disk and runtime logs.",
+      "decision": "stop safely; preserve evidence. Fix the cause and rerun smoke validation before resuming.",
+      "verify": "clean smoke run, checkpoint reload, correct counters.",
+      "metrics": "Error log; config/source fingerprints; checkpoint validation; counters"
+    }
+  ],
+  "checkpoints": [
+    {
+      "title": "What gets saved",
+      "tag": "",
+      "paragraphs": [
+        "Agent, target networks, training state supported by MATLAB, replay buffer when configured, RNG state, curriculum stage/counters, environment configuration, case IDs, source hash and logs. Verify actual saved fields and reload behaviour."
+      ],
+      "id": "what-gets-saved"
+    },
+    {
+      "title": "Safe stop",
+      "tag": "",
+      "paragraphs": [
+        "Request stop at a supported boundary, finish saving, validate checkpoint and mark run interrupted rather than completed. Avoid abruptly killing the process unless needed. A checkpoint may be older than the current episode."
+      ],
+      "id": "safe-stop"
+    },
+    {
+      "title": "Resume or new experiment?",
+      "tag": "",
+      "paragraphs": [
+        "Resume only with compatible saved state and matching settings; if exact continuation cannot be demonstrated, label it warm-start. A changed hyperparameter starts a named variant with provenance; use fresh matched seeds for controlled comparisons."
+      ],
+      "id": "resume-or-new-experiment"
+    }
+  ],
+  "settings": [
+    {
+      "id": "name",
+      "label": "Experiment name",
+      "units": "text",
+      "meaning": "Names this draft and its purpose.",
+      "why": "Keeps experiments distinguishable.",
+      "validRange": "1-48 lowercase letters, digits or hyphens; first character a letter or digit (td3RunSpec).",
+      "level": "basic",
+      "proposedValue": "baseline-defaults",
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": true
+    },
+    {
+      "id": "mode",
+      "label": "Run purpose",
+      "units": "choice",
+      "meaning": "Select smoke or development training.",
+      "why": "A smoke test verifies machinery; development investigates learning.",
+      "validRange": "smoke | development; assessed remains gated",
+      "level": "basic",
+      "proposedValue": "smoke",
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": true
+    },
+    {
+      "id": "budget",
+      "label": "Environment step budget",
+      "units": "steps",
+      "meaning": "Maximum transitions allocated to this run.",
+      "why": "Makes runtime and comparisons meaningful.",
+      "validRange": "Smoke: exactly 600 steps. Development: integer 600-10000000; backend validates stage allocation.",
+      "level": "basic",
+      "proposedValue": 600,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": true
+    },
+    {
+      "id": "seed",
+      "label": "Training random seed",
+      "units": "integer",
+      "meaning": "Reproduces the training random stream.",
+      "why": "Matched seeds support controlled comparisons.",
+      "validRange": "Read-only training seeds from run.json (contract defaults 31/32/33). Final seed 301 is sealed.",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "curriculum",
+      "label": "Curriculum allocation",
+      "units": "stage fractions / cases",
+      "meaning": "Divides the budget across difficulty stages.",
+      "why": "A stage change can explain a temporary performance drop.",
+      "validRange": "Shared schedule: 20/30/50 percent; 1/50/50 cases; reviewed changes only",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "hiddenUnits",
+      "label": "Hidden network width",
+      "units": "neurons/layer",
+      "meaning": "Controls the actor and critic hidden width.",
+      "why": "Retain the existing architecture before broad tuning.",
+      "validRange": "Positive integer; existing initialized architecture must be inspected",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "explorationNoise",
+      "label": "Exploration noise scale",
+      "units": "rad",
+      "meaning": "Adds variation to the action during training.",
+      "why": "Compare with the +/-0.01 rad action bound to avoid excessive saturation.",
+      "validRange": "Finite nonnegative scale; backend must confirm property and units",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "smoothingNoise",
+      "label": "Target smoothing noise scale",
+      "units": "rad",
+      "meaning": "Perturbs target actions in critic target calculation.",
+      "why": "TD3 smoothing must fit this task’s small action range.",
+      "validRange": "Finite nonnegative scale; inspect installed MATLAB options",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "actorLearnRate",
+      "label": "Actor learning rate",
+      "units": "per update",
+      "meaning": "Sets policy optimizer update size.",
+      "why": "Large updates can destabilize an otherwise useful policy.",
+      "validRange": "Finite positive value; backend must expose supported optimizer option",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "criticLearnRate",
+      "label": "Critic learning rate",
+      "units": "per update",
+      "meaning": "Sets value optimizer update size.",
+      "why": "Critic accuracy guides policy improvement.",
+      "validRange": "Finite positive value; inspect both critics",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "discountFactor",
+      "label": "Future reward weight",
+      "units": "dimensionless",
+      "meaning": "Weights later rewards relative to immediate rewards.",
+      "why": "Affects delayed waypoint and completion incentives.",
+      "validRange": "0-1, subject to installed MATLAB validation",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "checkpointEvery",
+      "label": "Checkpoint interval",
+      "units": "environment steps",
+      "meaning": "Requests saves at supported safe boundaries.",
+      "why": "Bounds how much learning may be lost; a request is not a verified save.",
+      "validRange": "Integer >=100 steps. Contract defaults: 200 smoke / 10000 development. Save at safe boundaries.",
+      "level": "basic",
+      "proposedValue": 200,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": true
+    },
+    {
+      "id": "evaluateEvery",
+      "label": "Development review interval",
+      "units": "environment steps",
+      "meaning": "Schedules frozen development checks.",
+      "why": "Identical cases reveal learning beyond noisy training returns.",
+      "validRange": "Read-only: contract v1 has no automatic evaluation-cadence setting; development evaluator is currently blocking.",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "evaluationSet",
+      "label": "Development evaluation cases",
+      "units": "case IDs",
+      "meaning": "Selects fixed independent development cases.",
+      "why": "Fair checkpoint comparisons need identical cases.",
+      "validRange": "TD3 tuning set: 10 cases, seed 201; final seed 301 sealed",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "monitor",
+      "label": "Training monitor",
+      "units": "logical",
+      "meaning": "Requests optional native training plots or headless training.",
+      "why": "Rendering affects throughput; replay does not pause training.",
+      "validRange": "false | true. True opens the native MATLAB Training Monitor; telemetry is recorded either way.",
+      "level": "basic",
+      "proposedValue": false,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": true
+    },
+    {
+      "id": "bufferCapacity",
+      "label": "Replay capacity",
+      "units": "transitions",
+      "meaning": "Limits stored training experience.",
+      "why": "Changes memory use and age/diversity of sampled experience.",
+      "validRange": "Positive integer; backend reports actual supported value",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "batchSize",
+      "label": "Learning batch size",
+      "units": "transitions/update",
+      "meaning": "Sets samples in each gradient update.",
+      "why": "Changes update noise, memory use and throughput.",
+      "validRange": "Positive integer no larger than replay capacity",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "policyUpdateFrequency",
+      "label": "Policy update interval",
+      "units": "critic updates",
+      "meaning": "Delays actor updates relative to critic updates.",
+      "why": "This is part of TD3’s delayed policy learning.",
+      "validRange": "Positive integer; installed agent property must be inspected",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "learningFrequency",
+      "label": "Learning interval",
+      "units": "environment steps",
+      "meaning": "Controls when optimization runs.",
+      "why": "Environment steps and optimizer updates are different counters.",
+      "validRange": "-1: learn at episode end; otherwise positive integer environment-step interval, validated by MATLAB.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "targetUpdateFactor",
+      "label": "Target update factor",
+      "units": "dimensionless",
+      "meaning": "Blends learned parameters into target networks.",
+      "why": "Controls target drift and training stability.",
+      "validRange": "Greater than 0 and at most 1, subject to MATLAB validation",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "noiseDecay",
+      "label": "Exploration noise decay",
+      "units": "per schedule",
+      "meaning": "Changes exploration across training.",
+      "why": "May help a learned policy hold a target without shaking.",
+      "validRange": "Installed noise model supported range and schedule required",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "normalization",
+      "label": "Observation normalization",
+      "units": "method",
+      "meaning": "Scales joint angles, errors and fractions for TD3.",
+      "why": "Mixed input units may affect learning; preprocessing must match evaluation.",
+      "validRange": "Backend-supported methods only; no shared observation changes",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "optimizer",
+      "label": "Actor / critic optimizer",
+      "units": "method",
+      "meaning": "Selects gradient optimizer settings.",
+      "why": "Optimizer state matters for continuation claims.",
+      "validRange": "Installed optimizer choices; actual options must be inspected",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "agentSeed",
+      "label": "Agent initialization seed",
+      "units": "integer",
+      "meaning": "Reproduces network initialization.",
+      "why": "Separates initialization variability from training cases.",
+      "validRange": "Integer 0-4294967295; final seed 301 excluded",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "actionBound",
+      "label": "Shared action bound",
+      "units": "rad/step",
+      "meaning": "Limits each applied joint increment.",
+      "why": "Protects fixed task semantics and fair team comparisons.",
+      "validRange": "Read-only: +/-0.01 rad per joint per 0.05 s step",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "taskRules",
+      "label": "Task and run reward",
+      "units": "read-only",
+      "meaning": "Uses the shared taskStep. Named TD3 presets can carry recorded TD3-only reward weights; shared settings stay read-only.",
+      "why": "Reward variants must be flagged: their returns do not share the SAC reward scale.",
+      "validRange": "Read-only; shared changes require team review and Ahmed approval",
+      "level": "basic",
+      "proposedValue": null,
+      "provenance": "TD3 Operator Guide; value provenance is shown in Configure (Gate 0 inspection or selected run.json).",
+      "editable": false
+    },
+    {
+      "id": "traceEvery",
+      "label": "Trace interval",
+      "units": "episodes",
+      "meaning": "Keeps a saved per-step trace every N episodes, plus stage boundaries.",
+      "why": "Balances replay evidence against disk and I/O use.",
+      "validRange": "Integer >=1; smoke default 1, development default 20.",
+      "level": "advanced",
+      "proposedValue": 1,
+      "provenance": "td3RunSpec / td3-contract/1",
+      "editable": true
+    },
+    {
+      "id": "explorationFloor",
+      "label": "Exploration noise floor",
+      "units": "rad",
+      "meaning": "Prevents the exploration standard deviation from decaying below this value.",
+      "why": "A floor larger than the intended noise would keep actions saturated.",
+      "validRange": "Finite >=0 and no greater than exploration standard deviation.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "smoothingFloor",
+      "label": "Target smoothing noise floor",
+      "units": "rad",
+      "meaning": "Sets the minimum standard deviation for noisy target actions.",
+      "why": "A small smoothing standard deviation needs a compatible floor.",
+      "validRange": "Finite >=0 and no greater than target smoothing standard deviation.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "smoothingLimit",
+      "label": "Target smoothing clip",
+      "units": "rad",
+      "meaning": "Bounds noise added to target actions.",
+      "why": "Limits the target-policy perturbation used by the critics.",
+      "validRange": "Finite >=0; displayed value is the positive symmetric clip bound.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "warmStartSteps",
+      "label": "Learning warm-up",
+      "units": "environment steps",
+      "meaning": "Collects experience before optimizer updates start.",
+      "why": "Separates initial replay collection from learned policy changes.",
+      "validRange": "Nonnegative integer, validated by installed MATLAB.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "maxMiniBatchPerEpoch",
+      "label": "Maximum batches per learning epoch",
+      "units": "batches",
+      "meaning": "Caps minibatches processed when learning is triggered.",
+      "why": "Episode-end learning can dominate wall time.",
+      "validRange": "Positive integer, validated by installed MATLAB.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "targetUpdateFrequency",
+      "label": "Target update interval",
+      "units": "learning iterations",
+      "meaning": "Schedules target-network updates.",
+      "why": "Controls how often slowly moving target weights are refreshed.",
+      "validRange": "Positive integer, validated by installed MATLAB.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "rewardProgress",
+      "label": "TD3 progress reward weight",
+      "units": "reward/m",
+      "meaning": "Weights improvement toward the start-of-step target in this TD3 run.",
+      "why": "Changing this weight changes the reward scale; shared SAC settings are not changed.",
+      "validRange": "Finite >=0; displayed run-local weight, shared setting read-only.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    },
+    {
+      "id": "rewardWaypoint",
+      "label": "TD3 waypoint reward",
+      "units": "reward/waypoint",
+      "meaning": "Rewards completion of a waypoint after the required dwell.",
+      "why": "A named reward variant must be distinguished in comparisons.",
+      "validRange": "Finite >=0; displayed run-local weight, shared setting read-only.",
+      "level": "advanced",
+      "proposedValue": null,
+      "provenance": "td3-contract/1; actual options in Gate 0 evidence or run.json",
+      "editable": false
+    }
+  ]
+}
