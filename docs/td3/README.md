@@ -2,7 +2,7 @@
 
 For Abdullah (SAC) and anyone comparing the two agents. Written 12 Dec 2026, by the Claude TD3 backend worker. Detail lives in [CONTRACT.md](CONTRACT.md) (files and functions), [TUNING.md](TUNING.md) (every run and why), [SPEED.md](SPEED.md) and the gate reports.
 
-## Same as SAC (shared, untouched)
+## Same as SAC (shared)
 
 - **Task:**
   - environment code (`src/env`), `taskStep` and `taskReset`;
@@ -17,7 +17,7 @@ For Abdullah (SAC) and anyone comparing the two agents. Written 12 Dec 2026, by 
   - development evaluation 201 (10 cases);
   - **301 never used** (final evaluation, kept for the end).
 - **Evaluation:** frozen greedy policy, no exploration, through the shared `evaluateCases` and `rolloutCase` (same trace columns, same `Termination` values).
-- **`config/projectConfig.m`:** not edited. TD3 changes go in per run, as overrides recorded in each run's `run.json`.
+- **`config/projectConfig.m` and the environment code:** not edited (the one shared-code edit is item 4 below). TD3 changes go in per run, as overrides recorded in each run's `run.json`.
 
 ## Different from the shared setup
 
@@ -42,6 +42,11 @@ For Abdullah (SAC) and anyone comparing the two agents. Written 12 Dec 2026, by 
    - code and config fingerprints.
 
    The stage loop, budget split, case sampling and `train()` call are the same as `train_agent`.
+
+4. **One shared-script edit: `scripts/training/train_agent.m`, +4 lines (commit 1e04f4a).**
+   - What it does: if a stage ends short of its step budget, it saves the partly trained agent to `stopped-agent.mat` in the run folder, just before the existing assert fails. Before the edit, that agent was lost.
+   - What stays the same: the assert is unchanged, so a short stage still fails. A normal run never reaches the new lines, so SAC training is the same: a SAC smoke run with the edited file and one with the original file gave identical weights, all 94,480 parameters (`GATE2.md` section 6).
+   - Why it stays: `sharedSourceFingerprint` hashes this file, and TD3 runs 1 and 2 recorded the edited version. Reverting it would make the evaluator refuse those runs. SAC runs for the final comparison should be trained with this version of the file.
 
 ## What SAC needs to match TD3
 
