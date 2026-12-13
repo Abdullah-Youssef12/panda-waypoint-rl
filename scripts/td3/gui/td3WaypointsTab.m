@@ -115,6 +115,12 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         trail = plot3(ax,play.position(1,1),play.position(2,1),play.position(3,1),'Color',[0.10 0.43 0.76],'LineWidth',1.8);
         clock = tic; k = 1; n = size(play.q,2);
         while k<n && isgraphics(trail) % real-time pace, skipping frames the renderer cannot keep up with
+            [nowRun,nowCheckpoint] = selection();
+            if nowRun~=run || nowCheckpoint~=checkpoint % another agent chosen: stop, never show one agent under another's name
+                result = []; drawTop();
+                outcome.Text = "Stopped: the run or checkpoint changed while the agent was driving. Press Run the agent to try the new one.";
+                return;
+            end
             k = min(n,max(k+1,1+floor(toc(clock)/play.dt)));
             show(arm.visual,[play.q(:,k);arm.model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
             set(trail,'XData',play.position(1,1:k),'YData',play.position(2,1:k),'ZData',play.position(3,1:k));

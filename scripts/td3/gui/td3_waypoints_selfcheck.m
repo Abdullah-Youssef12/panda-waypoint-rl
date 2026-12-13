@@ -39,6 +39,15 @@ assert(~isempty(r) && r.placed==6 && r.groups==2 && r.reached>=0 && r.reached<=6
 assert(contains(w.outcome.Text,"Reached "+r.reached+" of 6"));
 assert(~isempty(findall(w.axes,'Type','light')),'Waypoints arm must be lit.');
 fprintf('WAYPOINTS reached %d of 6 in %d steps (%s), final %.1f mm\n',r.reached,r.steps,r.reason,1000*r.finalErrorM);
+% Changing the run or checkpoint mid-playback stops it: no agent animates under another's name.
+for picker = [ui.checkpointChoice ui.runChoice]
+    first = string(picker.Value); others = setdiff(string(picker.ItemsData),first);
+    assert(~isempty(others),"td3:waypoints","Selfcheck needs a second choice in "+picker.Tag+".");
+    switcher = timer(StartDelay=1,TimerFcn=@(~,~) set(picker,"Value",char(others(1))));
+    start(switcher); w.run(); delete(switcher);
+    assert(isempty(w.result()) && startsWith(w.outcome.Text,"Stopped: the run or checkpoint changed"),"td3:waypoints","Playback kept going after a selector changed.");
+    picker.Value = char(first);
+end
 for k = 1:7, w.place([0.40+0.02*k -0.25+0.05*k]); end
 assert(size(w.points(),2)==12 && contains(ui.footer.Text,'12 waypoints at most'));
 disp('WAYPOINTS_SELFCHECK_PASS');
