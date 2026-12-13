@@ -23,6 +23,16 @@ for id = ids
     end
 end
 assert(isequal(unavailable,"evaluateEvery"),'Unmapped settings: %s',strjoin(unavailable,', '));
+% Reward cards show run-local values (300k run: 50 / 10 from rewardOverrides, shared defaults 20 / 4):
+% their source must be the TD3 override, labelled as such, not the shared default line.
+run = jsondecode(fileread(fullfile(root,'output','td3-dev-20261213-035345-755','run.json')));
+assert(run.rewardOverrides.progressPerMetre==50 && run.rewardOverrides.waypoint==10);
+for id = ["rewardProgress","rewardWaypoint"]
+    [file,line,code,note] = td3SettingSource(root,id);
+    lines = splitlines(string(fileread(file)));
+    assert(endsWith(file,"td3_train.m") && contains(lines(line),"spec.rewardOverrides.(key)") && any(contains(code,"rewardOverrides")));
+    assert(contains(note,"rewardOverrides") && contains(note,"shared defaults"),'%s source must say it is the TD3 override.',id);
+end
 draft = td3DataAdapter("preset",root,"baseline-defaults");
 assert(strcmp(draft.name,'baseline-defaults') && islogical(draft.monitor) && ~draft.monitor);
 assert(isempty(td3ValidateDraft(draft)));

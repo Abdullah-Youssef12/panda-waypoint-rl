@@ -496,8 +496,8 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
     end
     function showSettingCode(varargin)
         try
-            [file,line,code] = td3SettingSource(root,selectedSetting);
-            configText.Value = ["Source: "+file+" (line "+line+")"; code];
+            [file,line,code,sourceNote] = td3SettingSource(root,selectedSetting);
+            configText.Value = ["Source: "+file+" (line "+line+")"; sourceNote(sourceNote~=""); code];
         catch err
             footer.Text = "[!] "+string(err.message);
         end
