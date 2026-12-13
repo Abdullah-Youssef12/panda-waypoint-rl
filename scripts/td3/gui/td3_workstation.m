@@ -67,7 +67,7 @@ shortCheckButton = uibutton(actions,'Text','Run a short check','ButtonPushedFcn'
 uibutton(actions,'Text','Open in MATLAB','ButtonPushedFcn',@openSettingFile, ...
     'Tooltip','Opens the selected setting''s source file at its line.');
 uibutton(actions,'Text','Show in code','ButtonPushedFcn',@showSettingCode, ...
-    'Tooltip','Shows the selected setting''s source lines in the help panel.');
+    'Tooltip','Highlights the selected setting''s source lines in the MATLAB editor.');
 
 % Train: one graph at a time with a few highlights; run status on the right.
 tg = uigridlayout(trainTab,[1 2]); tg.ColumnWidth = {'1.84x',620};
@@ -350,11 +350,14 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
         end
     end
     function showSettingCode(varargin)
+        % Highlights the setting's lines in the MATLAB editor; the help panel stays descriptive.
         try
-            [file,line,code,sourceNote] = td3SettingSource(root,selectedSetting);
+            [file,line,code] = td3SettingSource(root,selectedSetting);
             [~,name,ext] = fileparts(file);
-            settingsHelp.FontName = 'Consolas';
-            settingsHelp.Value = [name+ext+", line "+line; sourceNote(sourceNote~=""); ""; code];
+            say("Showing "+name+ext+", line "+line+" in the MATLAB editor.",false);
+            if ~usejava('desktop'), return; end % no editor in batch runs
+            doc = matlab.desktop.editor.openDocument(char(file));
+            doc.Selection = [line 1 line+max(1,numel(code))-1 Inf];
         catch err
             say(err.message,true);
         end
@@ -765,6 +768,12 @@ if ismember(graph.name,["Return","Final error"]) % raw per-episode values: avera
     latest = mean(v(max(1,end-19):end)); first = mean(v(1:min(20,end))); window = " (mean of 20)";
 else % already a trailing-20 average
     latest = v(end); first = v(min(20,end)); window = "";
+end
+if graph.name=="Failures" % counts in the last 20 attempts: lower is better, no "Best"
+    [fewest,at] = min(v);
+    text = strjoin(["• Now: "+round(latest)+" in the last 20 attempts"; ...
+        "• At the start: "+round(first)+" in the last 20 attempts"; ...
+        "• Fewest: "+round(fewest)+" at "+steps(x(at))],newline); return;
 end
 if graph.name=="Final error", [best,at] = min(v); else, [best,at] = max(v); end
 text = strjoin(["• Now: "+compose("%.3g",latest)+unit+window; ...

@@ -30,7 +30,8 @@ ui.presetChoice.Value = 'p3-td3-300k-v2-lr3e-4-actorl2-0'; ui.presetChoice.Value
 assert(isequaln(ui.settings.Data,beforeDraft),'Selecting a preset must only preview it.');
 assert(contains(string(ui.presetExplanation.Text),'0.0003'));
 ui.presetChoice.Value = 'baseline-defaults'; ui.loadPreset();
-ui.showSettingCode(); assert(any(contains(string(ui.settingsHelp.Value),'td3RunSpec.m')));
+helpBefore = ui.settingsHelp.Value; ui.showSettingCode();
+assert(isequal(ui.settingsHelp.Value,helpBefore) && contains(ui.footer.Text,'td3RunSpec.m'),'Show in code must use the editor, not the help panel.');
 assert(isscalar(findall(app,'Type','uitextarea')),'Only the setting help box may hold text; no code or JSON panes.');
 
 ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
@@ -56,6 +57,7 @@ for button = ui.graphControls
     button.ButtonPushedFcn(button,[]);
     bullets = splitlines(string(ui.highlights.Text)); bullets = bullets(strlength(bullets)>0);
     assert(numel(bullets)<=3 && all(startsWith(bullets,"•")),'Graph highlights must be at most three bullets.');
+    assert(~(button.Text=="Failures" && any(contains(bullets,"Best"))),'Failure highlights must not call a failure count best.');
 end
 ui.graphControls(1).ButtonPushedFcn(ui.graphControls(1),[]);
 checkTrainData();
