@@ -24,7 +24,7 @@ RUN5_CASE_REPLAY_PASS 201-009
 RUN5_CASE_REPLAY_PASS 201-010
 RUN5_APPCHECK_PASS figures=0 timers=0 (saved data only)
 PASS td3_run5_selfcheck
-Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tpa6b20315_c89b_4788_919c_4770487caaf7
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tpa270a3dd_8cc3_4cbf_b63b_36afc4f07aeb
 TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
 PASS td3_app_redesign_selfcheck
 TD3_GUI_SELFCHECK_PASS (no training)
@@ -39,9 +39,3 @@ Real compare 000840-789 vs 101828-994: matched=0
   B: td3-dev-20261213-035345-755 / policy.mat | seed 201 | evaluation budget 400 steps/case | evaluator code b879844b | TD3 code changed since training
   Case set: 201-001, 201-002, 201-003, 201-004, 201-005, 201-006, 201-007, 201-008, 201-009, 201-010
   Success denominator: all recorded TD3 cases. Targets denominator: four targets per full-route test case. Training attempts are excluded.
-saved 1-configure.png
-saved 2-train.png
-saved 3-observe.png
-saved 4-compare-tune.png
-saved 5-evaluate-export.png
-TAB_SHOTS_DONE

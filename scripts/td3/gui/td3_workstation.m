@@ -352,9 +352,9 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
     function showSettingCode(varargin)
         % Highlights the setting's lines in the MATLAB editor; the help panel stays descriptive.
         try
-            [file,line,code] = td3SettingSource(root,selectedSetting);
+            [file,line,code,sourceNote] = td3SettingSource(root,selectedSetting);
             [~,name,ext] = fileparts(file);
-            say("Showing "+name+ext+", line "+line+" in the MATLAB editor.",false);
+            say(["Showing "+name+ext+", line "+line+" in the MATLAB editor."; sourceNote(sourceNote~="")],false);
             if ~usejava('desktop'), return; end % no editor in batch runs
             doc = matlab.desktop.editor.openDocument(char(file));
             doc.Selection = [line 1 line+max(1,numel(code))-1 Inf];
