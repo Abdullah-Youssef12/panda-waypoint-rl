@@ -1,0 +1,63 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode messages: 0
+PASS action filter: alpha=1 identical observations/rewards/states; formula; observed memory; clip/safety; variant continuation refused
+PASS checkTD3ActionFilter
+RUN 6 SPEC = run 5 (td3-dev-20261212-172907-282) + variant: input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75, joint-limit barrier 0.5 within 0.3 rad, action filter alpha 0.3, waypoint number hidden; LearningFrequency 100, MaxMiniBatchPerEpoch 60
+                 Check                  Status                                                                                                                                            Detail                                                                                                                                        
+    ________________________________    ______    ______________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________
+
+    "MATLAB"                            "pass"    "Release 2026a"                                                                                                                                                                                                                                                                       
+    "Reinforcement Learning Toolbox"    "pass"    "installed"                                                                                                                                                                                                                                                                           
+    "Deep Learning Toolbox"             "pass"    "installed"                                                                                                                                                                                                                                                                           
+    "Robotics System Toolbox"           "pass"    "installed"                                                                                                                                                                                                                                                                           
+    "RL licence"                        "pass"    "available"                                                                                                                                                                                                                                                                           
+    "Spec"                              "pass"    "dev p6-td3-300k-smooth-fast, 300000 steps"                                                                                                                                                                                                                                           
+    "Seeds"                             "pass"    "train 31/32/33, agent 401; 301 is not used"                                                                                                                                                                                                                                          
+    "Overrides"                         "pass"    "13 TD3 option(s), note: Ahmed, 13 Dec 2026 evening, 'a run with fixed noisy motion and make it smoother', 'prep the new run to be smoother and faster', 'more than 4 waypoints', via Helios; run 6 = run 5 + action filter 0.3 + waypoint number hidden + learn every 100 steps x 60"
+    "Reward"                            "pass"    "TD3-only variant: progressPerMetre=50, waypoint=10"                                                                                                                                                                                                                                  
+    "Variant"                           "pass"    "TD3-only: input scale, actions -1..+1 x 0.01 rad, stage 1 pool of 1000 seed-31 cases, short episodes 20% one-waypoint, 20% two-waypoint, time input >= 0.75, joint-limit barrier 0.5 within 0.3 rad, action filter alpha 0.3, waypoint number hidden"                                
+    "Resume"                            "pass"    "fresh run"                                                                                                                                                                                                                                                                           
+    "Monitor"                           "pass"    "telemetry files only"                                                                                                                                                                                                                                                                
+    "Files"                             "pass"    "all present"                                                                                                                                                                                                                                                                         
+    "Output folder"                     "pass"    "D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output"                                                                                                                                                                     
+    "Free disk"                         "pass"    "423.8 GB free"                                                                                                                                                                                                                                                                       
+
+STAGED app preset D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\scripts\td3\presets\p6-td3-300k-smooth-fast.json
+DRY RUN: not launched
+PASS td3_run6_launch dry run
+PASS frozen options: default tuning seed/10; 20 fresh seeds x 50; reserved seeds refused; Wilson and per-route mean/SD
+PASS checkTD3FrozenOptions
+RUN6 preset name=p6-td3-300k-smooth-fast budget=300000 actionFilter=0.3 LearningFrequency=100 MaxMiniBatchPerEpoch=60 hideIndex=1
+WAYPOINTS reached 6 of 6 in 259 steps (success), final 11.8 mm
+WAYPOINTS_SELFCHECK_PASS
+PASS td3_waypoints_selfcheck
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=1 (saved data only)
+PASS td3_style_selfcheck
+RUN5_CHECKCODE_PASS (0 messages)
+TD3_GUI_SELFCHECK_PASS (no training)
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=1 (saved data only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+RUN5_CASE_REPLAY_PASS 201-001
+RUN5_CASE_REPLAY_PASS 201-002
+RUN5_CASE_REPLAY_PASS 201-003
+RUN5_CASE_REPLAY_PASS 201-004
+RUN5_CASE_REPLAY_PASS 201-005
+RUN5_CASE_REPLAY_PASS 201-006
+RUN5_CASE_REPLAY_PASS 201-007
+RUN5_CASE_REPLAY_PASS 201-008
+RUN5_CASE_REPLAY_PASS 201-009
+RUN5_CASE_REPLAY_PASS 201-010
+RUN5_APPCHECK_PASS figures=0 timers=1 (saved data only)
+PASS td3_run5_selfcheck
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tpe66585dd_39a1_40c3_a161_60182aee3e44
+TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
+PASS td3_app_redesign_selfcheck
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-eval-20261213-101828-994 item 1
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-dev-20261213-035345-755 item 1440

@@ -1,0 +1,24 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode td3ExportEvidence.m L86 MSNU A Code Analyzer message was once suppressed here, but the message is no longer generated.
+checkcode td3ExportEvidence.m L93 MSNU A Code Analyzer message was once suppressed here, but the message is no longer generated.
+checkcode td3TrainData.m L26 MSNU A Code Analyzer message was once suppressed here, but the message is no longer generated.
+checkcode td3_workstation.m L83 FXUP Outer loop variable 'k' is set inside a nested function.
+checkcode td3_workstation.m L980 DEFNU Function might be unused.
+checkcode messages: 5
+FAIL td3_style_selfcheck: Could not open file D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\output\td3-eval-20261213-103316-866\eval.json. No such file or directory.
+   at fileread L17
+   at td3_workstation/updateTestChoice L681
+   at td3_workstation/showComparison L646
+   at td3_workstation/renderSelectedTab L361
+FAIL td3_run5_selfcheck: Static diagnostics in td3ExportEvidence.m
+   at td3_run5_selfcheck L10
+   at partb_checks L11
+FAIL td3_replay_selfcheck: Invalid argument list. Function requires 1 more input(s).
+   at td3_replay_selfcheck L1
+   at partb_checks L11
+FAIL td3_app_redesign_selfcheck: Assertion failed.
+   at checkSavedEvidence L147
+   at td3_app_redesign_selfcheck L59
+   at partb_checks L11
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck

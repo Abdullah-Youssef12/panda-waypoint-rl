@@ -19,7 +19,7 @@ uibutton(buttons,'Text','Undo last','ButtonPushedFcn',@(s,e) setPoints(points(:,
 uibutton(buttons,'Text','Clear','ButtonPushedFcn',@(s,e) setPoints(zeros(3,0)));
 runButton = uibutton(buttons,'Text','Run the agent','FontWeight','bold','ButtonPushedFcn',@runAgent, ...
     'Tooltip','The selected run''s trained agent drives the arm from the start pose. No IK, no planner, no learning.');
-outcome = uilabel(left,'Text','Click inside the box to place up to 4 waypoints, then Run the agent.', ...
+outcome = uilabel(left,'Text','Click inside the box to place up to 12 waypoints, then Run the agent.', ...
     'WordWrap','on','FontSize',13,'VerticalAlignment','top');
 armPanel = uipanel(g,'Title','The agent driving the arm','BackgroundColor',[1 1 1]); % show() leaves grid sizing
 ax = uiaxes(armPanel,'Tag','td3-waypoints-3d','Units','normalized','OuterPosition',[0 0 1 1]);
@@ -57,7 +57,7 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
     function place(xy)
         point = [xy(:);heightSlider.Value];
         if any(point<lo | point>hi), say("That point is outside the task box; click inside the blue area.",true); return; end
-        if size(points,2)>=4, say("The task has 4 waypoints at most. Undo or Clear first.",true); return; end
+        if size(points,2)>=12, say("12 waypoints at most. Undo or Clear first.",true); return; end
         setPoints([points point]); say("",false);
     end
     function editPoint(~,event)
@@ -67,7 +67,7 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
     function setPoints(next)
         points = next; result = [];
         pointTable.Data = [(1:size(points,2)).' round(points.',3)];
-        outcome.Text = "Placed "+size(points,2)+" of 4 waypoints. Run the agent to see if it can reach them.";
+        outcome.Text = "Placed "+size(points,2)+" of up to 12 waypoints. Run the agent to see if it can reach them in order.";
         drawTop(); if ~isempty(arm), drawArm(cfg.startCenter); end
     end
     function render()
@@ -96,7 +96,7 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         axtoolbar(ax,{'rotate','zoomin','zoomout','pan','restoreview'});
     end
     function runAgent(varargin)
-        if isempty(points), say("Click inside the task box to place 1 to 4 waypoints first.",true); return; end
+        if isempty(points), say("Click inside the task box to place 1 to 12 waypoints first.",true); return; end
         [run,checkpoint] = selection();
         if run=="", say("Choose a run at the top first.",true); return; end
         runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; drawnow;
@@ -116,7 +116,7 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
             drawnow limitrate;
         end
         verdict = "Reached "+result.reached+" of "+result.placed+" waypoints";
-        if result.success, verdict = verdict+". It made it."; else, verdict = verdict+". It ran out of time (20 s)."; end
+        if result.success, verdict = verdict+". It made it."; else, verdict = verdict+". It ran out of time (20 s for each group of 4)."; end
         outcome.Text = verdict+sprintf(" %.1f s, final distance %.0f mm.",result.seconds,1000*result.finalErrorM);
         say("Only the trained agent moved the arm: greedy actions, no learning, every step through the same safety check as training.",false);
     end

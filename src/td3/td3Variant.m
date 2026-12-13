@@ -14,12 +14,14 @@ function [v,text] = td3Variant(v)
 %                  in training and evaluation alike; the real timeout is unchanged
 %   actionFilter   alpha in (0,1]: blend policy increment in rad with previous applied increment;
 %                  1: off. Training and evaluation, before the shared clip and safety check
+%   hideIndex      true: the agent sees the waypoint-number input (observation 11) as 1 always, so the
+%                  policy is "reach the current point" and chains any number of points (Waypoints tab)
 %   limitBarrier   [0 0]: off. [k m]: training reward minus td3LimitBarrier(q) (k per joint at its stop,
 %                  0 beyond m rad inside it). Training only; episodes.csv keeps the shared env return
 arguments
     v (1,1) struct = struct()
 end
-d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0,"limitBarrier",[0 0],"actionFilter",1);
+d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0,"limitBarrier",[0 0],"actionFilter",1,"hideIndex",false);
 bad = setdiff(fieldnames(v),fieldnames(d));
 assert(isempty(bad),"td3:spec","Unknown variant field(s): %s. Allowed: %s", ...
     strjoin(bad,", "),strjoin(fieldnames(d),", "))
@@ -29,9 +31,10 @@ end
 d.shortEpisodes = reshape(double(d.shortEpisodes),1,[]);   % run.json gives a column
 d.limitBarrier = reshape(double(d.limitBarrier),1,[]);
 v = d;
-v.inputScale = logical(v.inputScale); v.actionScale = logical(v.actionScale);
+v.inputScale = logical(v.inputScale); v.actionScale = logical(v.actionScale); v.hideIndex = logical(v.hideIndex);
 validateattributes(v.inputScale,{'logical'},{'scalar'},"td3Variant","inputScale")
 validateattributes(v.actionScale,{'logical'},{'scalar'},"td3Variant","actionScale")
+validateattributes(v.hideIndex,{'logical'},{'scalar'},"td3Variant","hideIndex")
 validateattributes(v.stage1Pool,{'double'},{'scalar','integer','>=',0,'<=',5000},"td3Variant","stage1Pool")
 validateattributes(v.shortEpisodes,{'double'},{'numel',2,'>=',0,'<=',1},"td3Variant","shortEpisodes")
 assert(sum(v.shortEpisodes)<=0.5,"td3:spec","Short episodes must stay a minority (at most 0.5 in all)")
@@ -50,6 +53,7 @@ end
 if v.timeFloor>0, parts(end+1) = "time input >= "+v.timeFloor; end
 if v.limitBarrier(1)>0, parts(end+1) = sprintf("joint-limit barrier %g within %g rad",v.limitBarrier); end
 if v.actionFilter<1, parts(end+1) = "action filter alpha "+v.actionFilter; end
+if v.hideIndex, parts(end+1) = "waypoint number hidden"; end
 text = "off";
 if ~isempty(parts), text = join(parts,", "); end
 end

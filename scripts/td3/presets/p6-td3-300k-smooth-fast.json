@@ -38,8 +38,9 @@
       0.5,
       0.3
     ],
-    "actionFilter": 0.3
+    "actionFilter": 0.3,
+    "hideIndex": true
   },
-  "approvalNote": "Ahmed, 13 Dec 2026 evening, 'a run with fixed noisy motion and make it smoother', 'prep the new run to be smoother and faster', via Helios; run 6 = run 5 + action filter 0.3 + learn every 100 steps x 60",
+  "approvalNote": "Ahmed, 13 Dec 2026 evening, 'a run with fixed noisy motion and make it smoother', 'prep the new run to be smoother and faster', 'more than 4 waypoints', via Helios; run 6 = run 5 + action filter 0.3 + waypoint number hidden + learn every 100 steps x 60",
   "resumeFrom": ""
 }

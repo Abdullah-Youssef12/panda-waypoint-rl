@@ -2,15 +2,17 @@ function result = td3Playground(source,points,cfg)
 % Waypoints tab: the run's own greedy TD3 agent drives the arm through points the user placed.
 % Nothing else moves the robot: no IK, no planner, no witness route. Every step goes through the
 % shared taskStep (clip, joint-limit and self-collision check), exactly as in evaluation.
-% source: a run folder (its policy.mat) or a checkpoint folder. points: 3xN, N = 1..4 (m).
-% Fewer than four points repeat the last one, because the task always has four waypoints.
+% source: a run folder (its policy.mat) or a checkpoint folder. points: 3xN, N = 1..12 (m).
+% The task holds four waypoints, so longer lists run as groups of four, each with the task's own
+% 20 s limit; the arm and its last move carry over from one group to the next. A short last group
+% repeats its last point.
 arguments
     source (1,1) string
     points (3,:) double
     cfg (1,1) struct = projectConfig
 end
-n = size(points,2);
-assert(n>=1 && n<=4,"td3:playground","Place 1 to 4 waypoints.")
+n = size(points,2); maxPoints = 12;
+assert(n>=1 && n<=maxPoints,"td3:playground","Place 1 to %d waypoints.",maxPoints)
 assert(all(points>=cfg.workspaceMin & points<=cfg.workspaceMax,'all'),"td3:playground", ...
     "Waypoints must be inside the task box.")
 if isfile(fullfile(source,"policy.mat"))
@@ -26,20 +28,25 @@ if isfield(run,"rewardOverrides")
 end
 controller = td3Controller(agent,td3Variant(variant),cfg);
 model = pandaModel(cfg);
-targets = points(:,[1:n repmat(n,1,4-n)]);
-state = playgroundReset(model,cfg.startCenter,targets);
-obs = taskObservation(state,cfg);
-q = zeros(7,cfg.maxSteps+1); xyz = zeros(3,cfg.maxSteps+1); done = false; k = 0;
-q(:,1) = state.q; xyz(:,1) = state.position;
-while ~done && k<cfg.maxSteps
-    k = k+1;
-    [obs,~,done,state] = taskStep(controller(obs,state),state,model,cfg);
-    q(:,k+1) = state.q; xyz(:,k+1) = state.position;
+groups = ceil(n/4); q = zeros(7,groups*cfg.maxSteps+1); xyz = zeros(3,groups*cfg.maxSteps+1);
+k = 0; reached = 0; reason = "success"; qNow = cfg.startCenter; previous = zeros(7,1);
+for g = 1:groups
+    index = (g-1)*4+1:min(4*g,n);
+    state = playgroundReset(model,qNow,points(:,index([1:end repmat(end,1,4-numel(index))])));
+    state.previous = previous; obs = taskObservation(state,cfg);
+    if g==1, q(:,1) = state.q; xyz(:,1) = state.position; end
+    done = false; j = 0;
+    while ~done && j<cfg.maxSteps
+        j = j+1; k = k+1;
+        [obs,~,done,state] = taskStep(controller(obs,state),state,model,cfg);
+        q(:,k+1) = state.q; xyz(:,k+1) = state.position;
+    end
+    reached = reached+min(state.completed,numel(index));
+    qNow = state.q; previous = state.previous;
+    if string(state.reason)~="success", reason = "timeout"; break; end
 end
-reached = min(state.completed,n);
-reason = string(state.reason); if reason=="", reason = "timeout"; end
-result = struct("q",q(:,1:k+1),"position",xyz(:,1:k+1),"targets",targets,"placed",n, ...
-    "reached",reached,"success",reached==n, ...
+result = struct("q",q(:,1:k+1),"position",xyz(:,1:k+1),"targets",points,"placed",n, ...
+    "reached",reached,"success",reached==n,"groups",groups, ...
     "reason",reason,"steps",k,"seconds",k*cfg.dt,"finalErrorM",state.error,"dt",cfg.dt);
 end
 
