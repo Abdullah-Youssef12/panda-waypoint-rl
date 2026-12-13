@@ -1,0 +1,38 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode messages: 0
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=0 (saved data only)
+PASS td3_style_selfcheck
+RUN5_CHECKCODE_PASS (0 messages)
+TD3_GUI_SELFCHECK_PASS (no training)
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=0 (saved data only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+RUN5_CASE_REPLAY_PASS 201-001
+RUN5_CASE_REPLAY_PASS 201-002
+RUN5_CASE_REPLAY_PASS 201-003
+RUN5_CASE_REPLAY_PASS 201-004
+RUN5_CASE_REPLAY_PASS 201-005
+RUN5_CASE_REPLAY_PASS 201-006
+RUN5_CASE_REPLAY_PASS 201-007
+RUN5_CASE_REPLAY_PASS 201-008
+RUN5_CASE_REPLAY_PASS 201-009
+RUN5_CASE_REPLAY_PASS 201-010
+RUN5_APPCHECK_PASS figures=0 timers=0 (saved data only)
+PASS td3_run5_selfcheck
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tp77a02920_b983_4e77_a712_94ebe8b35287
+TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
+PASS td3_app_redesign_selfcheck
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-eval-20261213-101828-994 item 1
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-dev-20261213-035345-755 item 1440
+Real compare 000840-789 vs 101828-994: matched=0
+  [!] Same saved cases, but the evaluator code differs or is not recorded: runtime equivalence unverified.
+  A: td3-dev-20261212-172907-282 / ckpt-0200360 | seed 201 | evaluation budget 400 steps/case | evaluator code b4e6c32d | TD3 code changed since training
+  B: td3-dev-20261213-035345-755 / policy.mat | seed 201 | evaluation budget 400 steps/case | evaluator code b879844b | TD3 code changed since training
+  Case set: 201-001, 201-002, 201-003, 201-004, 201-005, 201-006, 201-007, 201-008, 201-009, 201-010
+  Success denominator: all recorded TD3 cases. Targets denominator: four targets per full-route test case. Training attempts are excluded.

@@ -69,7 +69,16 @@ assert(ui.orbitDegreesPerPixel==0.6 && ~isfield(ui,'frameText'));
 assert(isempty(findobj(app,'Title','Recorded frame details')) && isempty(findobj(app,'Title','About checkpoints (choose in header)')));
 assert(contains(string(ui.observationNote.Text),'exploration'));
 record = jsondecode(fileread(file)); model = pandaModel(record.configuration);
-visual = td3GuiVisualModel(model); assert(isequal(visual.BodyNames,model.tree.BodyNames));
+visual = pandaVisualModel(model); assert(isequal(visual.BodyNames,model.tree.BodyNames));
+% Official Franka meshes (.dae from assets/franka_description), not loadrobot's stock .stl.
+meshOf = @(body) string(body.Visuals);
+links = ["panda_link"+(1:7),"panda_hand","panda_leftfinger","panda_rightfinger"];
+official = all(endsWith(meshOf(visual.Base),"link0.dae")) && ...
+    all(arrayfun(@(name) all(endsWith(meshOf(getBody(visual,name)),".dae")),links));
+assert(official,'td3:SelfCheck','The app robot must use the official Franka meshes.');
+replaySource = fileread(which('td3GuiReplay'));
+assert(contains(replaySource,'pandaVisualModel(model)') && ~contains(replaySource,'loadrobot'), ...
+    'td3:SelfCheck','Replay must build its robot with pandaVisualModel.');
 ui.playButton.ButtonPushedFcn(ui.playButton,[]);
 selectTab(ui,'Configure'); assert(strcmp(ui.playback.Running,'off'));
 assert(strcmp(sourceBefore,fileread(file)),'UI must not rewrite the saved run.');
@@ -114,7 +123,8 @@ evalA = fullfile(root,'output','td3-eval-20000101-000000-001'); mkdir(evalA);
 evalB = fullfile(root,'output','td3-eval-20000101-000000-002'); mkdir(evalB);
 final = fullfile(root,'output','td3-eval-20000101-000000-003'); mkdir(final);
 info = struct('schema','td3-eval/1','runId',runId,'checkpoint','ckpt-0000100', ...
-    'seed',201,'cases',2,'policy','greedy (no exploration)','sharedSource','fixture');
+    'seed',201,'cases',2,'policy','greedy (no exploration)','sharedSource','fixture', ...
+    'identity',struct('runTd3Digest','run-a','currentTd3Digest','eval-1'));
 rows = table(["201-001";"201-002"],[1;0],[4;2],["success";"timeout"],[0.001;0.2], ...
     'VariableNames',{'CaseId','Success','Waypoints','Termination','FinalErrorM'});
 cases = struct('id',{'201-001','201-002'},'target',{[1 2 3],[4 5 6]}); cfg = struct('maxSteps',400);
@@ -122,13 +132,28 @@ for folder = [evalA,evalB]
     writeJson(fullfile(folder,'eval.json'),info); writetable(rows,fullfile(folder,'episodes.csv'));
     save(fullfile(folder,'cases.mat'),'cases','cfg');
 end
-info.seed = 301; writeJson(fullfile(final,'eval.json'),info);
+finalInfo = info; finalInfo.seed = 301; writeJson(fullfile(final,'eval.json'),finalInfo);
 comparison = td3CompareTests(evalA,evalB);
 assert(comparison.matched && strcmp(comparison.rows{1,2},'50.0% (1/2)'));
 assert(strcmp(comparison.rows{2,2},'6 / 8') && strcmp(comparison.rows{3,2},'timeout: 1'));
+other = info; other.identity.runTd3Digest = 'run-b'; writeJson(fullfile(evalB,'eval.json'),other);
+comparison = td3CompareTests(evalA,evalB);
+assert(comparison.matched,'td3:SelfCheck','Different training identities with the same evaluator must still match: %s', ...
+    strjoin(comparison.note,' | '));
+other.identity.currentTd3Digest = 'eval-2'; writeJson(fullfile(evalB,'eval.json'),other);
+comparison = td3CompareTests(evalA,evalB);
+assert(~comparison.matched && any(contains(comparison.note,'runtime equivalence unverified')), ...
+    'A changed evaluator identity alone must not match.');
+other = rmfield(info,'identity'); writeJson(fullfile(evalB,'eval.json'),other);
+comparison = td3CompareTests(evalA,evalB);
+assert(~comparison.matched && any(contains(comparison.note,'evaluator code not recorded')), ...
+    'A missing evaluator identity must not match.');
+writeJson(fullfile(evalB,'eval.json'),info);
 cases(1).target = [9 9 9]; save(fullfile(evalB,'cases.mat'),'cases','cfg');
-assert(~td3CompareTests(evalA,evalB).matched,'Same seed with changed geometry must not match.');
-assert(~td3CompareTests(evalA,final).matched,'Final seed is excluded.');
+comparison = td3CompareTests(evalA,evalB);
+assert(~comparison.matched,'Same seed with changed geometry must not match.');
+comparison = td3CompareTests(evalA,final);
+assert(~comparison.matched,'Final seed is excluded.');
 source = fileread(fullfile(run,'episodes.csv'));
 for format = ["CSV","JSON","MAT"]
     destination = fullfile(root,"export-"+format);

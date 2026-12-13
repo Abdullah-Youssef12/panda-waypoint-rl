@@ -14,8 +14,15 @@ try
         numel(unique(ra.CaseId))==height(ra) && numel(unique(rb.CaseId))==height(rb) && ...
         isequal(sort(string(ra.CaseId)),sort(string(rb.CaseId))) && ...
         isequaln(ga,gb) && isequaln(ca,cb) && strcmp(a.sharedSource,b.sharedSource);
+    % Training identities may differ (that is the comparison); the evaluator code must be the same.
+    ea = evaluator(a); eb = evaluator(b); sameEvaluator = ea~="" && ea==eb;
     label = "[!] Unmatched or unverified tests; interpret each result separately.";
-    if result.matched, label = "[i] Matched saved case IDs, geometry, evaluation budget/configuration and shared source."; end
+    if result.matched && ~sameEvaluator
+        label = "[!] Same saved cases, but the evaluator code differs or is not recorded: runtime equivalence unverified.";
+    elseif result.matched
+        label = "[i] Matched saved case IDs, geometry, evaluation budget/configuration, shared source and evaluator code.";
+    end
+    result.matched = result.matched && sameEvaluator;
     result.note = [label; identity("A",a,ca); identity("B",b,cb); ...
         "Case set: "+strjoin(sort(string(ra.CaseId)),", "); ...
         "Success denominator: all recorded TD3 cases. Targets denominator: four targets per full-route test case. Training attempts are excluded."];
@@ -62,7 +69,14 @@ function text = identity(label,info,cfg)
 checkpoint = string(info.checkpoint); if checkpoint=="", checkpoint = "policy.mat"; end
 budget = "Unavailable"; if isfield(cfg,'maxSteps'), budget = string(cfg.maxSteps)+" steps/case"; end
 text = label+": "+string(info.runId)+" / "+checkpoint+" | seed "+info.seed+" | evaluation budget "+budget;
+digest = evaluator(info); shown = "not recorded"; if digest~="", shown = extractBefore(digest+"        ",9); end
+text = text+" | evaluator code "+shown;
 if isfield(info,'identity') && isfield(info.identity,'td3CodeChanged') && info.identity.td3CodeChanged
     text = text+" | TD3 code changed since training";
 end
+end
+
+function digest = evaluator(info)
+digest = "";
+if isfield(info,'identity') && isfield(info.identity,'currentTd3Digest'), digest = string(info.identity.currentTd3Digest); end
 end

@@ -25,7 +25,12 @@ The window takes about 30 s to open and about 20 s to switch runs, because it re
 
 ## What was checked (13 Dec, R2026a Update 5)
 - Part B installed over td3-workstation 04f1114 after all 13 baseline file hashes matched.
-- `checkcode`: 0 messages over `scripts/td3/gui`. Self-checks pass: style, run 5, app redesign, GUI, replay (log: `docs/td3/evidence/part-b-20261213/checks-3.log`).
+- `checkcode`: 0 messages over `scripts/td3/gui`. Self-checks pass: style, run 5, app redesign, GUI (log: `docs/td3/evidence/part-b-20261213/checks-4.log`). These use saved data and temporary fixtures, not a fresh training run.
+- Replay was checked on one saved test case (eval 101828-994, case 1) and one saved training episode (300k run, episode 1440; that run's traces start at 1440).
+- Compare now also requires the same evaluator code (`identity.currentTd3Digest`); otherwise it says "runtime equivalence unverified". The real pair 000840-789 vs 101828-994 is correctly unmatched (b4e6c32d vs b879844b).
+- The **Observe** robot uses the project's official Franka meshes (`pandaVisualModel`, `assets/franka_description/visual/*.dae`: white casing, dark fingers), the same as `td3_replay`, `animate_episode` and `show_robot`. The stock `loadrobot` model is no longer used; the app self-check asserts it.
+- Every Settings card's **Open source** maps to a named file and token; only "evaluate every" has none (training runs no scheduled checks), and the app says so.
+- Nyx's Part B review: `docs/td3/evidence/part-b-20261213/REVIEW-NYX-PARTB.md`.
 - Every tab, the Advanced view, all seven graph buttons and a trace replay were driven in a visible window with the 300k run selected: no errors, one figure and one timer at the end.
 - Fixed during install: a missing comma that stopped `td3_workstation.m` from opening; the Evaluate/Compare lists crashed while a test was still running (no `eval.json` yet); JSON export wrote NaN tokens as null; four stale analyzer suppressions and an unused function.
 

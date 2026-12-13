@@ -12,7 +12,7 @@ addpath(fullfile(root,'config')); addpath(genpath(fullfile(root,'src')));
 addpath(fullfile(root,'scripts','visualization')); addpath(fullfile(root,'scripts','td3','gui'));
 [episode,cfg,label] = readEpisode(source,which);
 label = label+" | starts at W"+episode.startWaypoint;
-model = pandaModel(cfg); visual = td3GuiVisualModel(model);
+model = pandaModel(cfg); visual = pandaVisualModel(model); % official Franka meshes (src/robot)
 episode.initialPosition = pandaPose(model,episode.q0);
 % Shared episodeFrame expects absolute completed targets; preserve the recorded episode count separately.
 displayEpisode = episode;

@@ -14,6 +14,15 @@ end
 for setting = cards.settings.'
     assert(all(strlength(string({setting.label,setting.units,setting.meaning,setting.why,setting.validRange})) > 0));
 end
+unavailable = strings(0,1); % every setting opens its real source line, or says why it cannot
+for id = ids
+    try
+        [~,line,code] = td3SettingSource(root,id); assert(line>=1 && ~isempty(code));
+    catch err
+        assert(err.identifier=="td3:SourceUnavailable"); unavailable(end+1) = id; %#ok<AGROW>
+    end
+end
+assert(isequal(unavailable,"evaluateEvery"),'Unmapped settings: %s',strjoin(unavailable,', '));
 draft = td3DataAdapter("preset",root,"baseline-defaults");
 assert(strcmp(draft.name,'baseline-defaults') && islogical(draft.monitor) && ~draft.monitor);
 assert(isempty(td3ValidateDraft(draft)));
