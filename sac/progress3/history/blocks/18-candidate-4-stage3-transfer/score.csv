@@ -1,0 +1,2 @@
+Candidate,Stage,Replay,ProgressWeight,CampaignSteps,Violations,FullRoutes,Reached,MeanLongestHold,MeanClosestErrorM,OffsetFlipMaxActionChangeRad,ConsecutivePasses
+candidate-4,3,uniform-her,20,90000,0,0,12,7.16666666666667,0.0160136943698424,0.0167687922716141,0

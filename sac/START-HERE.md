@@ -1,5 +1,5 @@
-# SAC bundle for Ahmed
+# Progress 3 · SAC review
 
-Open SAC-Handoff-for-Ahmed.pdf for the project history and integration contract. Set the MATLAB Current Folder to this extracted folder and run smokeApproach4. The expected result is case 10033-001 completing four ordered holds in 162 steps.
+[Report and evidence](progress3/README.md) · [Report PDF](progress3/Progress-3.pdf) · [Ahmed’s handoff](SAC-Handoff-for-Ahmed.pdf)
 
-The models folder contains the frozen controller. Evidence contains summaries, plots and per-route metrics. The smoke folder contains the reference trace and verified MATLAB log.
+Set this sac folder as the MATLAB Current Folder and run `verifyProgress3`. The frozen check should reproduce all ten tuning routes with 40 ordered holds. For the single development smoke check run `smokeApproach4`. No training is required.

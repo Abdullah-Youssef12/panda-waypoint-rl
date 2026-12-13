@@ -1,0 +1,16 @@
+{
+  "checkpoint": "output/approach4-v1/step1500.mat",
+  "sha256": "0facb599c9a50d9bbab8ae692e5ee5a4ea601b87e394e1ab1cd423c963b92d66",
+  "matlab": "24.2.0.2863752 (R2024b) Update 5",
+  "seed": 201,
+  "gain": 1.6,
+  "clock": "actual",
+  "archiveMatches": 10,
+  "replayEntries": 51500,
+  "weightsVerified": true,
+  "replayVerified": true,
+  "checkpointVerified": true,
+  "evaluationSteps": 1393,
+  "trainingSteps": 0,
+  "remaining": 4500
+}

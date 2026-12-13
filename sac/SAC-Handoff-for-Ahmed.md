@@ -115,7 +115,7 @@ Each validation seed (42033, 43033, 44033, 45033) produced 50/50. The routes wer
 
 ## Decisions before the official run
 1. Confirm the starter configuration and common budget. The brief gives 300,000 steps per run provisionally. SAC tracked 290,500 confirmed across experiments plus 5,000 reserved, leaving 4,500 locally. This accounting alone cannot establish equal training. Agree on reward stages, starts, seed schedule, search costs and stopping rules. Local agent seed is 401.
-2. Verify Progress 3 separately. The selected SAC checkpoint still needs documented results on the required ten tuning cases under the agreed protocol (local seed 201). The course tuning set is a separate deliverable from the two independent holdouts.
+2. Approach 4 completed 10/10 tuning routes on seed 201 with 40 ordered holds and zero violations. See progress3/seed201/RESULTS.md.
 3. Freeze SAC, TD3 and adapted IK before generating the same 30 unseen cases once. Use the shared step function, include every failure and return the TD3 checkpoint, callable loader, settings, seeds, actual step counts, learning curves and per-route traces.
 
 ## Files to exchange from the local SAC review checkout
@@ -248,6 +248,6 @@ Publish the reviewed MATLAB runtime, portable loader, smoke test, checkpoint and
 ## For Ahmed and the team
 - Align the course-approved world, reward, hold logic, sampler, seed schedule, budget and controller timing before comparing. Use the same route data as well as the same seed. Ensure exploration is disabled at evaluation.
 - Keep the training history visible. SAC used a curriculum, candidate screening, replay relabeling in Stage 1, fourth-waypoint-focused practice and a 1.60 input-gain continuation. A TD3 run starting at gain 1.60 shares the final interface and has a different training history. Report differences in tuning and budget.
-- Progress 3 asks for ten cases from the tuning seed. The prior tuning numbers belong to earlier controllers. The selected Approach 4 ten-case tuning run is still outstanding.
+- The frozen Approach 4 tuning check passed. Run verifyProgress3 in MATLAB from sac to reproduce the ten cases.
 - Freeze all three controllers before generating official seed 301. Report every one of the same 30 routes, including failures, ordered holds, error, time, motion and safety. Treat the already examined 1,000 routes as development evidence if they guide subsequent model changes.
 - Return the TD3 controller loader, frozen checkpoint, settings and seed manifest, actual step counts, per-route traces and plots. The selected SAC controller and local evidence are ready for the team integration review.
