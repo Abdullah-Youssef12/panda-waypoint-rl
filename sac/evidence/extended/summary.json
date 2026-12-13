@@ -1,0 +1,18 @@
+{
+  "Routes": 1000,
+  "Successes": 1000,
+  "SuccessPct": 100.0,
+  "Low95": 99.61732415144449,
+  "High95": 100,
+  "Holds": 4000,
+  "Timeouts": 0,
+  "Collisions": 0,
+  "JointLimits": 0,
+  "MeanFinalCM": 0.9923537207645087,
+  "MeanSquaredChanges": 0.0006498406738005644,
+  "Steps": 143474,
+  "GapPP": 0.0,
+  "TrainingSteps": 0,
+  "Remaining": 4500,
+  "Retain": true
+}
