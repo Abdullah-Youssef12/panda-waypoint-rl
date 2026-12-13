@@ -104,7 +104,7 @@ if openWindow
     ui = f.UserData;
     ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
     % Basic app: five tabs, no Diagnose, no detail level, every setting listed, one text area (setting help).
-    assert(numel(ui.tabs.Children) == 5 && isempty(findobj(ui.tabs,'Title','Diagnose')));
+    assert(numel(ui.tabs.Children) == 6 && isempty(findobj(ui.tabs,'Title','Diagnose')));
     assert(~isfield(ui,'level') && size(ui.settings.Data,1)==numel(cards.settings));
     assert(isscalar(findall(f,'Type','uitextarea')),'No code or JSON boxes in the app.');
     assert(isempty(findobj(f,'Text','Check settings')) && isempty(findobj(f,'Text','Prepare checkpoint continuation')));
@@ -120,7 +120,7 @@ if openWindow
         selectTab(ui,'Evaluate & Export');
         assert(~strcmp(string(ui.status.Text),'Reload failed'));
     end
-    for tab = ["Configure","Train","Observe","Compare & Tune","Evaluate & Export"]
+    for tab = ["Configure","Train","Observe","Waypoints","Compare & Tune","Evaluate & Export"]
         selectTab(ui,tab); labels = findall(f,'Type','uilabel');
         assert(~any(arrayfun(@(label) any(contains(string(label.Text),["[i]","[!]"])),labels)), ...
             '%s: no bracket status markers.',tab);

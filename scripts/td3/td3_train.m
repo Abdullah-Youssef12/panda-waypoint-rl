@@ -275,7 +275,8 @@ end
 
     function [obs,reward,done,state] = step(action,state)
         old = state;
-        [obs,reward,done,state] = taskStep(unit.*action,state,model,cfg);   % rad
+        requested = td3FilterAction(unit.*action,state.previous,variant.actionFilter);
+        [obs,reward,done,state] = taskStep(requested,state,model,cfg);   % rad
         obs = td3Observe(obs,variant);
         if ~counting
             return

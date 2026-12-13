@@ -12,12 +12,14 @@ function [v,text] = td3Variant(v)
 %                  waypoint 3 (two left), from the case's own safe witness pose; the rest run the full route
 %   timeFloor      0: off. f: the agent sees the time-remaining input (observation 13) as max(value,f),
 %                  in training and evaluation alike; the real timeout is unchanged
+%   actionFilter   alpha in (0,1]: blend policy increment in rad with previous applied increment;
+%                  1: off. Training and evaluation, before the shared clip and safety check
 %   limitBarrier   [0 0]: off. [k m]: training reward minus td3LimitBarrier(q) (k per joint at its stop,
 %                  0 beyond m rad inside it). Training only; episodes.csv keeps the shared env return
 arguments
     v (1,1) struct = struct()
 end
-d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0,"limitBarrier",[0 0]);
+d = struct("inputScale",false,"actionScale",false,"stage1Pool",0,"shortEpisodes",[0 0],"timeFloor",0,"limitBarrier",[0 0],"actionFilter",1);
 bad = setdiff(fieldnames(v),fieldnames(d));
 assert(isempty(bad),"td3:spec","Unknown variant field(s): %s. Allowed: %s", ...
     strjoin(bad,", "),strjoin(fieldnames(d),", "))
@@ -34,6 +36,7 @@ validateattributes(v.stage1Pool,{'double'},{'scalar','integer','>=',0,'<=',5000}
 validateattributes(v.shortEpisodes,{'double'},{'numel',2,'>=',0,'<=',1},"td3Variant","shortEpisodes")
 assert(sum(v.shortEpisodes)<=0.5,"td3:spec","Short episodes must stay a minority (at most 0.5 in all)")
 validateattributes(v.timeFloor,{'double'},{'scalar','>=',0,'<',1},"td3Variant","timeFloor")
+validateattributes(v.actionFilter,{'double'},{'scalar','real','finite','>',0,'<=',1},"td3Variant","actionFilter")
 validateattributes(v.limitBarrier,{'double'},{'numel',2,'finite','>=',0},"td3Variant","limitBarrier")
 assert(v.limitBarrier(1)==0 || (v.limitBarrier(2)>0 && v.limitBarrier(2)<=0.5),"td3:spec","limitBarrier margin must be in (0, 0.5] rad")
 
@@ -46,6 +49,7 @@ if any(v.shortEpisodes>0)
 end
 if v.timeFloor>0, parts(end+1) = "time input >= "+v.timeFloor; end
 if v.limitBarrier(1)>0, parts(end+1) = sprintf("joint-limit barrier %g within %g rad",v.limitBarrier); end
+if v.actionFilter<1, parts(end+1) = "action filter alpha "+v.actionFilter; end
 text = "off";
 if ~isempty(parts), text = join(parts,", "); end
 end

@@ -1,0 +1,45 @@
+{
+  "schema": "td3-spec/1",
+  "mode": "dev",
+  "name": "p6-td3-300k-smooth-fast",
+  "budget": 300000,
+  "checkpointEvery": 10000,
+  "traceEvery": 20,
+  "monitor": false,
+  "overrides": {
+    "ExplorationStd": 0.3,
+    "ExplorationStdMin": 0.1,
+    "ExplorationStdDecay": 1E-5,
+    "TargetSmoothStd": 0.2,
+    "TargetSmoothStdMin": 0.2,
+    "TargetSmoothLimit": 0.5,
+    "ActorLearnRate": 0.0003,
+    "CriticLearnRate": 0.0003,
+    "ExperienceBufferLength": 1.0E+6,
+    "NumWarmStartSteps": 2000,
+    "ActorL2Regularization": 0,
+    "LearningFrequency": 100,
+    "MaxMiniBatchPerEpoch": 60
+  },
+  "rewardOverrides": {
+    "progressPerMetre": 50,
+    "waypoint": 10
+  },
+  "variant": {
+    "inputScale": true,
+    "actionScale": true,
+    "stage1Pool": 1000,
+    "shortEpisodes": [
+      0.2,
+      0.2
+    ],
+    "timeFloor": 0.75,
+    "limitBarrier": [
+      0.5,
+      0.3
+    ],
+    "actionFilter": 0.3
+  },
+  "approvalNote": "Ahmed, 13 Dec 2026 evening, 'a run with fixed noisy motion and make it smoother', 'prep the new run to be smoother and faster', via Helios; run 6 = run 5 + action filter 0.3 + learn every 100 steps x 60",
+  "resumeFrom": ""
+}

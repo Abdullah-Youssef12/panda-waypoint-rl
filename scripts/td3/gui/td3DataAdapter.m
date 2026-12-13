@@ -39,6 +39,10 @@ switch action
                     data = draftFromSpec(run.spec); break;
                 end
             end
+            staged = fullfile(root,'scripts','td3','presets',name+".json"); % prepared by a td3_runN_launch dry run
+            if isempty(data) && isfile(staged)
+                data = draftFromSpec(jsondecode(fileread(staged)));
+            end
             assert(~isempty(data),'td3:PresetUnavailable', ...
                 'Preset %s has no recorded run spec yet. See TUNING.md / SPEED.md; no values were guessed.',name);
             data.resumeFrom = ''; % A preset always proposes a fresh run.
@@ -178,6 +182,11 @@ switch action
         prepareBackend(root); variant = struct();
         if isfield(varargin{1},'variant'), variant = varargin{1}.variant; end
         [~,data] = td3Variant(variant);
+    case "playground"
+        % Waypoints tab: the selected run's own greedy agent on hand-placed points; saved files only, no learning.
+        prepareBackend(root); source = runFolder(root,string(varargin{1}));
+        if string(varargin{2})~="", source = fullfile(source,'checkpoints',string(varargin{2})); end
+        data = td3Playground(source,varargin{3});
     case "replay"
         prepareBackend(root); item = varargin{1};
         data = td3GuiReplay(root,string(item.source),item.which,varargin{2});

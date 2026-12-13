@@ -64,7 +64,7 @@ checkTrainData();
 selectTab(ui,'Compare & Tune');
 assert(numel(ui.testMetrics.ColumnName)==3 && isscalar(findall(app,'Type','uitabgroup')));
 checkSavedEvidence();
-assert(isempty(findobj(ui.tabs,'Title','Diagnose')) && numel(ui.tabs.Children)==5);
+assert(isempty(findobj(ui.tabs,'Title','Diagnose')) && numel(ui.tabs.Children)==6);
 selectTab(ui,'Observe'); assert(strcmp(ui.replayButton.Text,'Load saved trace'));
 ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
 assert(strcmp(ui.scrub.Enable,'on') && strcmp(ui.playButton.Enable,'on'),'%s',ui.footer.Text);

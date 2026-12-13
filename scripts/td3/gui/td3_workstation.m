@@ -1,5 +1,5 @@
 function fig = td3_workstation(root,visible)
-% One-window TD3 app: Configure, Train, Observe, Compare & Tune, Evaluate & Export.
+% One-window TD3 app: Configure, Train, Observe, Waypoints, Compare & Tune, Evaluate & Export.
 % Training never runs on the UI thread; every launch goes through a confirmation.
 arguments
     root (1,1) string = string(fileparts(fileparts(fileparts(fileparts(mfilename('fullpath'))))))
@@ -14,6 +14,9 @@ replay = []; replayIndex = 0; replayKey = ""; replayLoaded = 0; loading = false;
 blue = [0.12 0.48 0.84]; green = [0.10 0.58 0.30]; red = [0.72 0.24 0.24]; grey = [0.30 0.32 0.36];
 fig = uifigure('Name','MCT464 | TD3 workstation','Position',[40 24 1780 1040],'Theme','light','Color',[0.98 0.98 0.99], ...
     'Visible',visible,'CloseRequestFcn',@closeApp);
+% Robotics show() needs legacy exploration, which refuses once any axes has a custom toolbar,
+% and the graphs get pan/zoom toolbars: turn it on first. Later calls in show paths are no-ops.
+enableLegacyExplorationModes(fig);
 main = uigridlayout(fig,[4 1]);
 main.RowHeight = {38,30,'1x',30}; main.Padding = 8; main.RowSpacing = 8;
 
@@ -26,7 +29,7 @@ showTests = uicheckbox(header,'Text','Show test runs','Value',false,'ValueChange
 showTests.Tooltip = 'Show the 600-step smoke checks too.';
 uilabel(header,'Text','Checkpoint','FontWeight','bold','HorizontalAlignment','right');
 checkpointChoice = uidropdown(header,'Items',{'No checkpoint yet'},'ItemsData',{''},'Enable','off', ...
-    'Tooltip','Checkpoint used by Evaluate. Empty evaluates policy.mat.');
+    'Tooltip','Checkpoint used by Evaluate and Waypoints. Empty uses policy.mat.');
 reloadButton = uibutton(header,'Text','Reload saved runs','ButtonPushedFcn',@refresh);
 statusRow = uigridlayout(main,[1 2]); statusRow.ColumnWidth = {220,'1x'}; statusRow.Padding = 0;
 status = uilabel(statusRow,'Text','No run selected','FontSize',16,'FontWeight','bold','FontColor',grey);
@@ -35,6 +38,7 @@ tabs = uitabgroup(main);
 configure = uitab(tabs,'Title','Configure');
 trainTab = uitab(tabs,'Title','Train');
 observe = uitab(tabs,'Title','Observe');
+waypointsTab = uitab(tabs,'Title','Waypoints');
 compare = uitab(tabs,'Title','Compare & Tune');
 evaluate = uitab(tabs,'Title','Evaluate & Export');
 footer = uilabel(main,'Text','Settings changes apply to the next run.','FontColor',grey);
@@ -44,12 +48,14 @@ cg = uigridlayout(configure,[3 2]); cg.RowHeight = {72,'1x',40}; cg.ColumnWidth 
 presets = uigridlayout(cg,[2 3]); presets.RowHeight = {30,28}; presets.Layout.Column = [1 2];
 presets.ColumnWidth = {110,'1x',150}; presets.Padding = 0;
 uilabel(presets,'Text','Preset','FontWeight','bold');
-presetIds = {'baseline-defaults','dev-tuned-v1','dev-tuned-v2-reward','p3-td3-300k-v2-lr3e-4-actorl2-0'};
-presetNames = {'Baseline: short check','Development: first tuning','Development: reward tuning','Run 3: 300k steps, actor L2 off'};
+presetIds = {'baseline-defaults','dev-tuned-v1','dev-tuned-v2-reward','p3-td3-300k-v2-lr3e-4-actorl2-0','p6-td3-300k-smooth-fast'};
+presetNames = {'Baseline: short check','Development: first tuning','Development: reward tuning','Run 3: 300k steps, actor L2 off', ...
+    'Run 6: smoother and faster (300k)'};
 presetDescriptions = ["Fixed 600-step smoke check with the baseline defaults."; ...
     "Saved first development tuning settings."; ...
     "Saved reward-tuning settings (TD3 reward scale differs from the shared baseline)."; ...
-    "Saved 300k-step spec: learning rates 0.0003, actor L2 regularization 0."];
+    "Saved 300k-step spec: learning rates 0.0003, actor L2 regularization 0."; ...
+    "Run 5's settings plus smoothing (each move blends 30% new, 70% last) and fewer learning updates per step for speed."];
 presetChoice = uidropdown(presets,'Items',presetNames,'ItemsData',presetIds,'ValueChangedFcn',@previewPreset);
 applyPresetButton = uibutton(presets,'Text','Apply preset','ButtonPushedFcn',@loadPreset);
 presetExplanation = uilabel(presets,'Text',presetDescriptions(1),'FontColor',grey);
@@ -111,6 +117,9 @@ cameraChoice = uidropdown(transport,'Items',{'3D view','Top (XY)','Front (XZ)','
 traceMetric = uidropdown(transport,'Items',{'Error (m)','Dwell (intervals)','Applied increments (rad)','Requested increments (rad)'}, ...
     'Enable','off','ValueChangedFcn',@plotTrace);
 orbitPoint = []; orbitDegreesPerPixel = 0.6;
+
+% Waypoints: click points in the task box; only the selected run's agent drives the arm.
+waypoints = td3WaypointsTab(waypointsTab,root,@() deal(string(runChoice.Value),string(checkpointChoice.Value)),@say);
 cursor = gobjects(0); playClock = []; playFrom = 0;
 
 % Compare & Tune: two runs, their frozen tests, and what differs.
@@ -157,7 +166,7 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
     'exportFormat',exportFormat,'exportButton',exportButton,'openCasesButton',openCasesButton,'casesFile',@casesFile, ...
     'speedChoice',speedChoice,'cameraChoice',cameraChoice,'replayStatus',replayStatus,'replayAxes',replayAxes,'traceAxes',traceAxes, ...
     'differenceTable',differenceTable,'orbitDegreesPerPixel',orbitDegreesPerPixel,'graphControls',graphControls, ...
-    'trainAxes',returnAxes,'highlights',highlights,'metrics',metrics);
+    'trainAxes',returnAxes,'highlights',highlights,'metrics',metrics,'waypoints',waypoints);
 % Saved data is reloaded only on user action; idle viewers own no polling timer.
 
     function refresh(varargin)
@@ -227,6 +236,8 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
             plotTraining(data);
         elseif tabs.SelectedTab==evaluate
             showEvaluations();
+        elseif tabs.SelectedTab==waypointsTab
+            waypoints.render();
         elseif tabs.SelectedTab==compare
             if isempty(compareA.Value), compareA.Value = runChoice.Value; end
             if isempty(compareB.Value) && ~isempty(compareA.Value)
@@ -258,6 +269,7 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
         grid(returnAxes,'on'); box(returnAxes,'on');
         xlabel(returnAxes,'Environment steps'); ylabel(returnAxes,graph.units); title(returnAxes,selectedGraph);
         if size(graph.y,2)>1, legend(returnAxes,cellstr(replace(string(graph.labels),"_"," ")),'Interpreter','none','Location','best'); end
+        graphTools(returnAxes);
         highlights.Text = graphHighlights(graph);
     end
     function endPoll()
@@ -605,6 +617,7 @@ fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadBut
         title(traceAxes,'Recorded trace');
         if size(values,2)==7, legend(traceAxes,cellstr(compose("Joint %d",1:7)),'Location','best');
         else, legend(traceAxes,'off'); end
+        graphTools(traceAxes);
         cursor = xline(traceAxes,replayIndex,':','Playback','Color',[0.35 0.39 0.44]);
     end
     function togglePlay(varargin)
@@ -787,6 +800,13 @@ end
 
 function value = onOff(condition)
 if condition, value = 'on'; else, value = 'off'; end
+end
+
+function graphTools(ax)
+% Pan/zoom that works both before and after a replay switches the figure to legacy exploration modes.
+axtoolbar(ax,{'datacursor','pan','zoomin','zoomout','restoreview'});
+ax.Toolbar.Visible = 'on';
+ax.Interactions = [panInteraction zoomInteraction dataTipInteraction];
 end
 
 function emptyAxes(ax,heading,message)

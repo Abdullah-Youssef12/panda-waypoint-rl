@@ -8,7 +8,8 @@ end
 policy = getGreedyPolicy(agent);
 unit = 1;
 if v.actionScale, unit = cfg.maxIncrement(:); end
-controller = @(obs,~) unit.*act(policy,td3Observe(obs,v));
+controller = @(obs,state) td3FilterAction(unit.*act(policy,td3Observe(obs,v)), ...
+    state.previous,v.actionFilter);
 end
 
 function a = act(policy,obs)

@@ -28,6 +28,7 @@ show(visual,[episode.q0;model.gripper],Parent=ax,Frames="off",PreservePlot=false
 warning(quiet);
 corner = findall(ax.Parent,'Tag','CornerCoordinateFrame'); % It floats outside the axes in app layouts.
 if ~isempty(corner), set(findall(corner),'Visible','off'); end % Hidden, not deleted: the toolbox camera listener still uses it.
+td3LightArm(ax); % cla drops show()'s light and show() won't re-add it: unlit meshes read as a grey body.
 hold(ax,'on'); grid(ax,'on'); axis(ax,'equal'); view(ax,45,25); ax.Color = [1 1 1]; ax.Box = 'on'; ax.FontSize = 11;
 axtoolbar(ax,{'rotate','zoomin','zoomout','pan','restoreview'});
 reach = [episode.targets [0;0;0]]; % Fixed limits around base and targets keep the robot steady and large.
