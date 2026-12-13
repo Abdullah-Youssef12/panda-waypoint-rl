@@ -23,6 +23,15 @@ assert(~isfield(ui,'timer') && strcmp(ui.playback.Running,'off'));
 assert(numel(timerfindall)==beforeTimers+1);
 assert(~ui.showTests.Value && ~any(startsWith(string(ui.runChoice.ItemsData),'td3-smoke-')));
 assert(strcmp(ui.reloadButton.Text,'Reload saved runs'));
+assert(strcmp(ui.applyPresetButton.Text,'Apply preset'));
+assert(all(~contains(string(ui.presetChoice.Items),'p3-td3')));
+beforeDraft = ui.settings.Data;
+ui.presetChoice.Value = 'p3-td3-300k-v2-lr3e-4-actorl2-0'; ui.presetChoice.ValueChangedFcn(ui.presetChoice,[]);
+assert(isequaln(ui.settings.Data,beforeDraft),'Selecting a preset must only preview it.');
+assert(contains(string(ui.presetExplanation.Text),'0.0003'));
+ui.presetChoice.Value = 'baseline-defaults'; ui.loadPreset();
+ui.showSettingCode(); assert(any(contains(string(ui.configText.Value),'td3RunSpec.m')));
+
 ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
 smoke = find(startsWith(string(ui.runChoice.ItemsData),'td3-smoke-'),1); assert(~isempty(smoke));
 ui.runChoice.Value = ui.runChoice.ItemsData{smoke}; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
@@ -32,15 +41,35 @@ ui.runChoice.Value = run5; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
 assert(strcmp(ui.runChoice.Tooltip,run5));
 assert(startsWith(string(ui.checkpointChoice.Items{end}),"#"+numel(ui.checkpointChoice.Items)));
 assert(strcmp(ui.checkpointChoice.Value,'ckpt-0200360'));
-selectTab(ui,'Train'); rows = ui.episodesTable.Data; assert(height(rows)==1436);
+selectTab(ui,'Evaluate & Export'); rows = ui.episodesTable.Data; assert(height(rows)==1436);
 selectTab(ui,'Configure'); ui.episodesTable.Data = {'hidden tab sentinel'};
 ui.reloadButton.ButtonPushedFcn(ui.reloadButton,[]);
 assert(isequal(ui.episodesTable.Data,{'hidden tab sentinel'}));
 pause(6); % Longer than the removed five-second poll: no timer rewrites hidden tabs.
 assert(isequal(ui.episodesTable.Data,{'hidden tab sentinel'}) && strcmp(ui.playback.Running,'off'));
-selectTab(ui,'Train'); assert(isequaln(rows,ui.episodesTable.Data));
+selectTab(ui,'Evaluate & Export'); assert(isequaln(rows,ui.episodesTable.Data));
+selectTab(ui,'Train');
+assert(numel(ui.graphControls)==7 && ancestor(ui.rawTables,'uitab')~=ui.tabs.SelectedTab);
+for button = ui.graphControls, button.ButtonPushedFcn(button,[]); end
+ui.graphControls(1).ButtonPushedFcn(ui.graphControls(1),[]);
+checkTrainData();
+selectTab(ui,'Compare & Tune');
+assert(numel(ui.testMetrics.ColumnName)==3 && strcmp(ui.exportButton.Enable,'on'));
+assert(isequal(string(ui.exportFormat.Items),["CSV","JSON","MAT"]));
+checkSavedEvidence();
+selectTab(ui,'Diagnose');
+assert(any(contains(string(ui.diagnosticText.Value),'Metric to check:')));
+assert(any(contains(string(ui.diagnosticEvidence.Value),'Last 20 training attempts')));
+assert(isempty(findobj(app,'Title','Continue / Investigate / Stop')));
+ui.diagnosticReplayButton.ButtonPushedFcn(ui.diagnosticReplayButton,[]);
+assert(strcmp(ui.tabs.SelectedTab.Title,'Observe'));
 selectTab(ui,'Observe'); ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
 assert(strcmp(ui.scrub.Enable,'on'),'%s',ui.footer.Text);
+assert(ui.orbitDegreesPerPixel==0.6 && ~isfield(ui,'frameText'));
+assert(isempty(findobj(app,'Title','Recorded frame details')) && isempty(findobj(app,'Title','About checkpoints (choose in header)')));
+assert(contains(string(ui.observationNote.Text),'exploration'));
+record = jsondecode(fileread(file)); model = pandaModel(record.configuration);
+visual = td3GuiVisualModel(model); assert(isequal(visual.BodyNames,model.tree.BodyNames));
 ui.playButton.ButtonPushedFcn(ui.playButton,[]);
 selectTab(ui,'Configure'); assert(strcmp(ui.playback.Running,'off'));
 assert(strcmp(sourceBefore,fileread(file)),'UI must not rewrite the saved run.');
@@ -56,4 +85,90 @@ end
 
 function closeIfValid(f)
 if isvalid(f), close(f); end
+end
+
+function checkTrainData()
+e = table((1:4)',[100;200;300;400],[1;2;3;4],["success";"joint_limit";"success";"truncated"], ...
+    [0;0;0;1],[4;0;2;1],[1;1;3;4],[100;100;100;100],[10;20;0;NaN], ...
+    'VariableNames',{'Episode','GlobalStep','Return','Outcome','Truncated','Waypoints','StartWaypoint','Steps','WallSeconds'});
+d = td3TrainData(struct('episodes',e,'learning',table(),'summary',{{'Status','fixture'}}));
+assert(d.windowSize==4 && isequal(d.window.StartWaypoint,[1;3;4]));
+assert(d.window.EligibleAttempts(3)==0 && isnan(d.window.SuccessRate(3)));
+g = d.graphs(string({d.graphs.name})=="Success"); assert(abs(g.y(end)-200/3)<1e-10);
+g = d.graphs(string({d.graphs.name})=="Speed"); assert(abs(g.y(end)-200/30)<1e-10);
+assert(isempty(td3TrainData(struct('episodes',table(),'learning',table(),'summary',{{'Status','none'}})).graphs));
+end
+
+function checkSavedEvidence()
+% All fixture writes are in a fresh temporary folder, never the project output.
+root = string(tempname); runId = "td3-dev-20000101-000000-001";
+run = fullfile(root,'output',runId); mkdir(fullfile(run,'traces')); mkdir(fullfile(run,'checkpoints','ckpt-0000100'));
+record = struct('schema','td3-run/1','runId',runId,'spec',struct('budget',100),'units','rad,m,s');
+writeJson(fullfile(run,'run.json'),record);
+episodes = table([1;2],[NaN;1.23456789012345],["joint_limit";"success"], ...
+    'VariableNames',{'Episode','Loss','Outcome'});
+writetable(episodes,fullfile(run,'episodes.csv'));
+writetable(table([0;1],[0.01;0.02],'VariableNames',{'Step','ErrorM'}),fullfile(run,'traces','episode-000001.csv'));
+writeJson(fullfile(run,'checkpoints','ckpt-0000100','checkpoint.json'),struct('id','ckpt-0000100','globalSteps',100));
+evalA = fullfile(root,'output','td3-eval-20000101-000000-001'); mkdir(evalA);
+evalB = fullfile(root,'output','td3-eval-20000101-000000-002'); mkdir(evalB);
+final = fullfile(root,'output','td3-eval-20000101-000000-003'); mkdir(final);
+info = struct('schema','td3-eval/1','runId',runId,'checkpoint','ckpt-0000100', ...
+    'seed',201,'cases',2,'policy','greedy (no exploration)','sharedSource','fixture');
+rows = table(["201-001";"201-002"],[1;0],[4;2],["success";"timeout"],[0.001;0.2], ...
+    'VariableNames',{'CaseId','Success','Waypoints','Termination','FinalErrorM'});
+cases = struct('id',{'201-001','201-002'},'target',{[1 2 3],[4 5 6]}); cfg = struct('maxSteps',400);
+for folder = [evalA,evalB]
+    writeJson(fullfile(folder,'eval.json'),info); writetable(rows,fullfile(folder,'episodes.csv'));
+    save(fullfile(folder,'cases.mat'),'cases','cfg');
+end
+info.seed = 301; writeJson(fullfile(final,'eval.json'),info);
+comparison = td3CompareTests(evalA,evalB);
+assert(comparison.matched && strcmp(comparison.rows{1,2},'50.0% (1/2)'));
+assert(strcmp(comparison.rows{2,2},'6 / 8') && strcmp(comparison.rows{3,2},'timeout: 1'));
+cases(1).target = [9 9 9]; save(fullfile(evalB,'cases.mat'),'cases','cfg');
+assert(~td3CompareTests(evalA,evalB).matched,'Same seed with changed geometry must not match.');
+assert(~td3CompareTests(evalA,final).matched,'Final seed is excluded.');
+source = fileread(fullfile(run,'episodes.csv'));
+for format = ["CSV","JSON","MAT"]
+    destination = fullfile(root,"export-"+format);
+    manifest = td3ExportEvidence(root,runId,destination,format);
+    assert(strcmp(manifest.status,'complete') && numel(manifest.evaluations)==2);
+    assert(all(strlength(string({manifest.files.sha256}))==64));
+    assert(any(contains(string({manifest.files.source}),'checkpoint.json')) && ...
+        any(contains(string({manifest.files.source}),'episode-000001.csv')));
+    entry = manifest.files(string({manifest.files.source})==fullfile(runId,'episodes.csv'));
+    assert(strcmp(source,fileread(fullfile(destination,entry.original))));
+    switch format
+        case "CSV", assert(strcmp(source,fileread(fullfile(destination,entry.converted))));
+        case "JSON"
+            converted = jsondecode(fileread(fullfile(destination,entry.converted)));
+            column = converted.data(string({converted.data.name})=="Loss");
+            assert(isequal(column.nonfiniteIndices,1) && strcmp(column.nonfiniteTokens,'NaN'));
+        case "MAT"
+            converted = load(fullfile(destination,entry.converted));
+            assert(isequaln(converted.evidence.data,episodes));
+    end
+    expectError(@() td3ExportEvidence(root,runId,destination,format),'td3:ExportExists');
+end
+expectError(@() td3ExportEvidence(root,runId,fullfile(run,'export'),"CSV"),'td3:ExportDestination');
+cancelled = fullfile(root,'cancelled');
+expectError(@() td3ExportEvidence(root,runId,cancelled,"CSV",@(fraction,file) false),'td3:ExportCancelled');
+partial = jsondecode(fileread(fullfile(cancelled,'manifest.json'))); assert(strcmp(partial.status,'partial'));
+assert(strcmp(source,fileread(fullfile(run,'episodes.csv'))),'Exporter must leave source bytes unchanged.');
+disp("Saved-evidence fixtures retained: "+root);
+end
+
+function writeJson(file,value)
+writelines(string(jsonencode(value)),file);
+end
+
+function expectError(action,id)
+caught = false;
+try
+    action();
+catch err
+    caught = strcmp(err.identifier,id);
+end
+assert(caught,'Expected %s',id);
 end

@@ -104,6 +104,7 @@ if openWindow
         noiseRow = find(strcmp(ui.settings.Data(:,1),'Exploration noise scale'),1);
         assert(contains(string(ui.settings.Data{noiseRow,4}),'rad / agent x 0.01 rad'));
         selectTab(ui,'Train');
+        selectTab(ui,'Evaluate & Export');
         if istable(ui.episodesTable.Data)
             assert(ismember('StartWaypoint',ui.episodesTable.Data.Properties.VariableNames));
         else

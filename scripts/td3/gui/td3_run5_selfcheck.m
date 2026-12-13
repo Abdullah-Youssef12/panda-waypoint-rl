@@ -38,6 +38,7 @@ assert(strcmp(ui.status.Text,'[i] stopped') && strcmp(ui.stopButton.Enable,'off'
 assert(strcmp(ui.checkpointChoice.Value,'ckpt-0200360'));
 assert(any(contains(string(ui.configText.Value),'joint-limit barrier 0.5 within 0.3 rad')));
 selectTab(ui,'Train');
+selectTab(ui,'Evaluate & Export');
 assert(istable(ui.episodesTable.Data) && height(ui.episodesTable.Data)==1436);
 selectTab(ui,'Evaluate & Export');
 assert(height(ui.caseTable.Data)==10);
@@ -59,7 +60,9 @@ for k = 1:height(cases)
     ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
     assert(strcmp(ui.scrub.Enable,'on'),'%s',ui.footer.Text);
     ui.scrub.Value = ui.scrub.Limits(2); ui.scrub.ValueChangedFcn(ui.scrub,[]);
-    assert(any(contains(string(ui.frameText.Value),'W4 done')));
+    frame = ui.replayStatus; assert(~isempty(frame));
+    labels = findall(app,'Type','text');
+    assert(any(arrayfun(@(label) contains(string(label.String),'W4 done'),labels)));
     fprintf('RUN5_CASE_REPLAY_PASS %s\n',cases.CaseId(k));
 end
 resume = findobj(app,'Text','Prepare checkpoint continuation'); assert(strcmp(resume.Enable,'on'));

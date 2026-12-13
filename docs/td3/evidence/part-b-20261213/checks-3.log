@@ -1,0 +1,35 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode messages: 0
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=0 (saved data only)
+PASS td3_style_selfcheck
+RUN5_CHECKCODE_PASS (0 messages)
+TD3_GUI_SELFCHECK_PASS (no training)
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=0 (saved data only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+RUN5_CASE_REPLAY_PASS 201-001
+RUN5_CASE_REPLAY_PASS 201-002
+RUN5_CASE_REPLAY_PASS 201-003
+RUN5_CASE_REPLAY_PASS 201-004
+RUN5_CASE_REPLAY_PASS 201-005
+RUN5_CASE_REPLAY_PASS 201-006
+RUN5_CASE_REPLAY_PASS 201-007
+RUN5_CASE_REPLAY_PASS 201-008
+RUN5_CASE_REPLAY_PASS 201-009
+RUN5_CASE_REPLAY_PASS 201-010
+RUN5_APPCHECK_PASS figures=0 timers=0 (saved data only)
+PASS td3_run5_selfcheck
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tp8d0a06ac_3de7_4f81_b67e_70ff5d27d493
+TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
+PASS td3_app_redesign_selfcheck
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-eval-20261213-101828-994
+FAIL td3_replay_selfcheck output/td3-dev-20261213-035345-755: Episode 1 has no saved trace.
+   at readEpisode L179
+   at td3_replay L13
+   at td3_replay_selfcheck L11
+   at partb_checks L19

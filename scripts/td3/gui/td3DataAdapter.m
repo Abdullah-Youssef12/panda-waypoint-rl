@@ -21,7 +21,8 @@ switch action
         data.capabilities.resume = hasFunction(root,'td3_run_spec');
         data.capabilities.replay = hasFunction(root,'td3_replay');
         data.capabilities.evaluate = hasFunction(root,'td3_evaluate_launch') && hasFunction(root,'td3_list_evals');
-        data.reason = "Saved telemetry; use Reload saved runs to update. Evaluate starts a background worker (td3_evaluate_launch); export has no API.";
+        data.capabilities.export = true; % GUI-local read-only exporter; no backend API or worker.
+        data.reason = "Saved telemetry; use Reload saved runs to update. Evaluate starts a background worker; Export captures saved evidence locally.";
         if ~isempty(data.locks), data.reason = data.reason+" [!] "+strjoin(data.locks," | "); end
     case "preset"
         name = string(varargin{1});
@@ -179,7 +180,7 @@ switch action
         [~,data] = td3Variant(variant);
     case "replay"
         prepareBackend(root); item = varargin{1};
-        data = td3_replay(string(item.source),item.which,Parent=varargin{2});
+        data = td3GuiReplay(root,string(item.source),item.which,varargin{2});
     otherwise
         error('td3:BackendUnavailable','%s awaits a nonblocking backend API.',action);
 end
