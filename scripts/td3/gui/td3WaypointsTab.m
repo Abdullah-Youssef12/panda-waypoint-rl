@@ -1,8 +1,8 @@
 function api = td3WaypointsTab(tab,root,selection,say)
-% Waypoints tab: click 1-4 points inside the task box; only the selected run's own agent moves the arm.
+% Waypoints tab: click 1-12 points inside the task box; only the selected run's own agent moves the arm.
 % selection() returns [runId,checkpointId] from the header; say(message,problem) writes the footer.
 cfg = projectConfig; lo = cfg.workspaceMin(:); hi = cfg.workspaceMax(:);
-points = zeros(3,0); arm = []; result = [];
+points = zeros(3,0); arm = []; result = []; playing = false; % playing: edits and redraws wait
 g = uigridlayout(tab,[1 2]); g.ColumnWidth = {440,'1x'};
 left = uigridlayout(g,[5 1]); left.RowHeight = {'1x',34,150,40,64}; left.Padding = 0;
 top = uiaxes(left,'Tag','td3-waypoints-top');
@@ -55,16 +55,19 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         if ~isempty(result), color = [0.80 0.25 0.20]; if k<=result.reached, color = [0.16 0.60 0.36]; end, end
     end
     function place(xy)
+        if playing, say("Wait for the agent to finish driving.",true); return; end
         point = [xy(:);heightSlider.Value];
         if any(point<lo | point>hi), say("That point is outside the task box; click inside the blue area.",true); return; end
         if size(points,2)>=12, say("12 waypoints at most. Undo or Clear first.",true); return; end
         setPoints([points point]); say("",false);
     end
     function editPoint(~,event)
+        if playing, pointTable.Data = [(1:size(points,2)).' round(points.',3)]; say("Wait for the agent to finish driving.",true); return; end
         value = min(max(event.NewData,lo(event.Indices(2)-1)),hi(event.Indices(2)-1)); % clamp into the box
         points(event.Indices(2)-1,event.Indices(1)) = value; setPoints(points);
     end
     function setPoints(next)
+        if playing, say("Wait for the agent to finish driving.",true); return; end
         points = next; result = [];
         pointTable.Data = [(1:size(points,2)).' round(points.',3)];
         outcome.Text = "Placed "+size(points,2)+" of up to 12 waypoints. Run the agent to see if it can reach them in order.";
@@ -72,7 +75,7 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
     end
     function render()
         % Meshes load on the first visit, not at app start.
-        if isempty(arm), drawArm(cfg.startCenter); end
+        if isempty(arm) && ~playing, drawArm(cfg.startCenter); end
     end
     function drawArm(q)
         if isempty(arm)
@@ -99,25 +102,30 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         if isempty(points), say("Click inside the task box to place 1 to 12 waypoints first.",true); return; end
         [run,checkpoint] = selection();
         if run=="", say("Choose a run at the top first.",true); return; end
-        runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; drawnow;
-        restore = onCleanup(@() set(runButton,'Enable','on','Text','Run the agent'));
+        if playing, return; end
+        playing = true; runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; drawnow;
+        restore = onCleanup(@() finishPlayback());
         try
-            result = td3DataAdapter("playground",root,run,checkpoint,points);
+            play = td3DataAdapter("playground",root,run,checkpoint,points); % this playback's own copy
         catch err
             result = []; say(err.message,true); return;
         end
+        result = play;
         drawTop(); drawArm(cfg.startCenter);
-        trail = plot3(ax,result.position(1,1),result.position(2,1),result.position(3,1),'Color',[0.10 0.43 0.76],'LineWidth',1.8);
-        clock = tic; k = 1; n = size(result.q,2);
-        while k<n && isgraphics(ax) % real-time pace, skipping frames the renderer cannot keep up with
-            k = min(n,max(k+1,1+floor(toc(clock)/result.dt)));
-            show(arm.visual,[result.q(:,k);arm.model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
-            set(trail,'XData',result.position(1,1:k),'YData',result.position(2,1:k),'ZData',result.position(3,1:k));
+        trail = plot3(ax,play.position(1,1),play.position(2,1),play.position(3,1),'Color',[0.10 0.43 0.76],'LineWidth',1.8);
+        clock = tic; k = 1; n = size(play.q,2);
+        while k<n && isgraphics(trail) % real-time pace, skipping frames the renderer cannot keep up with
+            k = min(n,max(k+1,1+floor(toc(clock)/play.dt)));
+            show(arm.visual,[play.q(:,k);arm.model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
+            set(trail,'XData',play.position(1,1:k),'YData',play.position(2,1:k),'ZData',play.position(3,1:k));
             drawnow limitrate;
         end
-        verdict = "Reached "+result.reached+" of "+result.placed+" waypoints";
-        if result.success, verdict = verdict+". It made it."; else, verdict = verdict+". It ran out of time (20 s for each group of 4)."; end
-        outcome.Text = verdict+sprintf(" %.1f s, final distance %.0f mm.",result.seconds,1000*result.finalErrorM);
+        if ~isgraphics(outcome), return; end % window closed mid-playback
+        outcome.Text = td3WaypointsVerdict(play,run);
         say("Only the trained agent moved the arm: greedy actions, no learning, every step through the same safety check as training.",false);
+    end
+    function finishPlayback()
+        playing = false;
+        if isvalid(runButton), set(runButton,'Enable','on','Text','Run the agent'); end
     end
 end

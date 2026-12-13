@@ -38,6 +38,7 @@ ui.tabs.SelectedTab = findobj(ui.tabs,'Title','Compare & Tune');
 ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 ui.compareA.Value = run3;
 others = string(ui.compareB.ItemsData); others = others(others~="" & others~=run3);
+others = others(arrayfun(@(r) isfile(fullfile(root,"output",r,"policy.mat")),others)); % finished runs: a training run has no tests yet
 assert(~isempty(others)); ui.compareB.Value = char(others(1)); ui.compareB.ValueChangedFcn(ui.compareB,[]);
 assert(~isempty(ui.differenceTable.Data) && ~isempty(ui.testMetrics.Data));
 disp('STYLE_TRANSPORT_COMPARE_PASS');

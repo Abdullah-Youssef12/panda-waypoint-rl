@@ -1,0 +1,31 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode messages: 0
+PASS action filter: alpha=1 identical observations/rewards/states; formula; observed memory; clip/safety; variant continuation refused
+PASS checkTD3ActionFilter
+PASS frozen options: default tuning seed/10; 20 fresh seeds x 50; reserved seeds refused; Wilson and per-route mean/SD
+PASS checkTD3FrozenOptions
+RUN6 preset name=p6-td3-300k-smooth-fast budget=300000 actionFilter=0.3 LearningFrequency=100 MaxMiniBatchPerEpoch=60 hideIndex=1
+WAYPOINTS reached 6 of 6 in 259 steps (success), final 11.8 mm
+WAYPOINTS_SELFCHECK_PASS
+PASS td3_waypoints_selfcheck
+FAIL td3_style_selfcheck: Assertion failed.
+   at td3_style_selfcheck L42
+   at run L100
+   at runOne L27
+   at partb_checks11 L16
+RUN5_CHECKCODE_PASS (0 messages)
+TD3_GUI_SELFCHECK_PASS (no training)
+FAIL td3_run5_selfcheck: Assertion failed.
+   at td3_style_selfcheck L42
+   at td3_run5_selfcheck L14
+   at run L100
+   at runOne L27
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tp9bfd0457_9bbf_4b3c_a96b_ac22bf786098
+TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
+PASS td3_app_redesign_selfcheck
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-eval-20261213-101828-994 item 1
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-dev-20261213-035345-755 item 1440

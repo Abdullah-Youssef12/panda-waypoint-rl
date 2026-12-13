@@ -1,0 +1,40 @@
+26.1.0.3346908 (R2026a) Update 5
+checkcode messages: 0
+PASS action filter: alpha=1 identical observations/rewards/states; formula; observed memory; clip/safety; variant continuation refused
+PASS checkTD3ActionFilter
+PASS frozen options: default tuning seed/10; 20 fresh seeds x 50; reserved seeds refused; Wilson and per-route mean/SD
+PASS checkTD3FrozenOptions
+RUN6 preset name=p6-td3-300k-smooth-fast budget=300000 actionFilter=0.3 LearningFrequency=100 MaxMiniBatchPerEpoch=60 hideIndex=1
+WAYPOINTS reached 6 of 6 in 259 steps (success), final 11.8 mm
+WAYPOINTS_SELFCHECK_PASS
+PASS td3_waypoints_selfcheck
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=1 (saved data only)
+PASS td3_style_selfcheck
+RUN5_CHECKCODE_PASS (0 messages)
+TD3_GUI_SELFCHECK_PASS (no training)
+STYLE_TRANSPORT_COMPARE_PASS
+STYLE_SELFCHECK_PASS figures=0 timers=1 (saved data only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+RUN5_CASE_REPLAY_PASS 201-001
+RUN5_CASE_REPLAY_PASS 201-002
+RUN5_CASE_REPLAY_PASS 201-003
+RUN5_CASE_REPLAY_PASS 201-004
+RUN5_CASE_REPLAY_PASS 201-005
+RUN5_CASE_REPLAY_PASS 201-006
+RUN5_CASE_REPLAY_PASS 201-007
+RUN5_CASE_REPLAY_PASS 201-008
+RUN5_CASE_REPLAY_PASS 201-009
+RUN5_CASE_REPLAY_PASS 201-010
+RUN5_APPCHECK_PASS figures=0 timers=1 (saved data only)
+PASS td3_run5_selfcheck
+Saved-evidence fixtures retained: C:\Users\ahmed medhat\AppData\Local\Temp\tp120cd5db_e604_4631_ac66_7ca55e43d327
+TD3_APP_REDESIGN_SELFCHECK_PASS (saved data only)
+PASS td3_app_redesign_selfcheck
+TD3_GUI_SELFCHECK_PASS (no training)
+PASS td3_gui_selfcheck
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-eval-20261213-101828-994 item 1
+TD3_REPLAY_SELFCHECK_PASS (saved trace only)
+PASS td3_replay_selfcheck output/td3-dev-20261213-035345-755 item 1440

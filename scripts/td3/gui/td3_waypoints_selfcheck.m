@@ -10,6 +10,14 @@ assert(all(pandaPose(pandaModel(cfg),cfg.startCenter)>=cfg.workspaceMin & pandaP
 % hideIndex: the waypoint number reads 1, nothing else changes; off by default.
 obs = (1:20).'; seen = td3Observe(obs,td3Variant(struct("hideIndex",true)));
 assert(seen(11)==1 && isequal(seen([1:10 12:20]),obs([1:10 12:20])) && isequal(td3Observe(obs,td3Variant()),obs));
+% End reasons are kept: a still controller times out, one that keeps turning joint 7 hits its limit.
+one = [0.45;0;0.40];
+r = td3Playground(@(o,s) zeros(7,1),one,cfg); assert(r.reason=="timeout" && r.reached==0 && ~r.success);
+r = td3Playground(@(o,s) [zeros(6,1);0.01],one,cfg); assert(r.reason=="joint_limit" && r.steps<cfg.maxSteps,"td3:waypoints","Expected a joint-limit stop, got %s",r.reason);
+fake = struct("reached",1,"placed",3,"seconds",2,"finalErrorM",0.05,"reason","");
+for pair = ["timeout" "out of time"; "joint_limit" "joint limit"; "self_collision" "hit itself"; "success" "made it"].'
+    fake.reason = pair(1); assert(contains(td3WaypointsVerdict(fake,"run-x"),pair(2)) && startsWith(td3WaypointsVerdict(fake,"run-x"),"run-x: "));
+end
 % 2. The tab: outside clicks refused, at most 12 points chained in groups of 4, the run's own agent drives.
 app = td3_workstation(root,"off"); ui = app.UserData; w = ui.waypoints;
 cleanup = onCleanup(@() delete(app));
@@ -20,7 +28,13 @@ for k = 1:6, w.place(pts(k,:)); end
 runId = "td3-dev-20261213-035345-755"; % 300k finish run (10/10 development test)
 ui.runChoice.Value = char(runId); ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
 ui.tabs.SelectedTab = findobj(ui.tabs,'Title','Waypoints'); ui.tabs.SelectionChangedFcn(ui.tabs,[]);
-w.run(); r = w.result();
+% Mid-playback, a click, a table edit and a tab redraw must wait (a timer fires inside playback drawnow).
+before = w.points();
+probe = timer(StartDelay=1,UserData=strings(0,1),TimerFcn=@(t,~) set(t,"UserData",midPlayback(w,ui)));
+cleanProbe = onCleanup(@() delete(probe)); start(probe);
+w.run(); r = w.result(); seen = probe.UserData;
+assert(numel(seen)==2 && all(contains(seen,"Wait for the agent")) && isequal(w.points(),before),"td3:waypoints","Edits during playback were not held off.");
+assert(startsWith(w.outcome.Text,runId+": "));
 assert(~isempty(r) && r.placed==6 && r.groups==2 && r.reached>=0 && r.reached<=6 && r.steps<=2*cfg.maxSteps && size(r.q,2)==r.steps+1);
 assert(contains(w.outcome.Text,"Reached "+r.reached+" of 6"));
 assert(~isempty(findall(w.axes,'Type','light')),'Waypoints arm must be lit.');
@@ -28,3 +42,10 @@ fprintf('WAYPOINTS reached %d of 6 in %d steps (%s), final %.1f mm\n',r.reached,
 for k = 1:7, w.place([0.40+0.02*k -0.25+0.05*k]); end
 assert(size(w.points(),2)==12 && contains(ui.footer.Text,'12 waypoints at most'));
 disp('WAYPOINTS_SELFCHECK_PASS');
+
+function seen = midPlayback(w,ui)
+% Runs inside the playback loop: each attempt must be refused and leave the points unchanged.
+w.place([0.50 0.05]); seen = string(ui.footer.Text);
+w.table.CellEditCallback(w.table,struct("Indices",[1 2],"NewData",0.31)); seen(end+1) = string(ui.footer.Text);
+w.render();
+end
