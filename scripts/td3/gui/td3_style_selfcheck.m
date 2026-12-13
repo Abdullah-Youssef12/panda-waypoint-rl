@@ -34,6 +34,8 @@ ui.speedChoice.Value = 0.5; ui.speedChoice.ValueChangedFcn(ui.speedChoice,[]);
 assert(strcmp(ui.playback.Running,'on'));
 ui.playButton.ButtonPushedFcn(ui.playButton,[]); assert(strcmp(ui.playback.Running,'off'));
 ui.speedChoice.Value = 1; ui.speedChoice.ValueChangedFcn(ui.speedChoice,[]);
+ui.tabs.SelectedTab = findobj(ui.tabs,'Title','Compare & Tune');
+ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 ui.compareA.Value = run3;
 others = string(ui.compareB.ItemsData); others = others(others~="" & others~=run3);
 assert(~isempty(others)); ui.compareB.Value = char(others(1)); ui.compareB.ValueChangedFcn(ui.compareB,[]);
@@ -41,12 +43,11 @@ assert(~isempty(ui.differenceTable.Data) && numel(ui.comparisonDetails.Value)>1)
 disp('STYLE_TRANSPORT_COMPARE_PASS');
 folder = fullfile(root,'docs','td3','evidence','app-ready');
 if capture
-    stop(ui.timer); % Keep a stable saved snapshot while exporting; close still owns cleanup.
     names = {'Configure','Train','Observe','Diagnose','Compare & Tune','Evaluate & Export'};
     files = {'1-configure','2-train','3-observe','4-diagnose','5-compare','6-evaluate'};
     for k = 1:numel(names)
         app.WindowState = 'normal'; app.Position = [24 24 1280 860];
-        ui.tabs.SelectedTab = findobj(ui.tabs,'Title',names{k}); drawnow; pause(0.5);
+        ui.tabs.SelectedTab = findobj(ui.tabs,'Title',names{k}); ui.tabs.SelectionChangedFcn(ui.tabs,[]); drawnow; pause(0.5);
         fprintf('CAPTURE %s position=%s\n',names{k},mat2str(app.Position));
         exportapp(app,fullfile(folder,[files{k} '-styled.png']));
     end
@@ -64,6 +65,8 @@ if capture
 end
 % Resize both compositions and close while playback is active.
 app.Position(3) = 1600; drawnow; app.Position(3) = 1280; drawnow;
+ui.tabs.SelectedTab = findobj(ui.tabs,'Title','Observe');
+ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 ui.playButton.ButtonPushedFcn(ui.playButton,[]); close(app);
 assert(numel(findall(groot,'Type','figure'))==beforeFigures && numel(timerfindall)==beforeTimers);
 fprintf('STYLE_SELFCHECK_PASS figures=%d timers=%d (saved data only)\n',beforeFigures,beforeTimers);

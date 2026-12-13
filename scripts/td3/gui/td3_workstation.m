@@ -4,7 +4,7 @@ arguments
     root (1,1) string = string(fileparts(fileparts(fileparts(fileparts(mfilename('fullpath'))))))
     visible (1,1) string {mustBeMember(visible,["on","off"])} = "on"
 end
-cards = jsondecode(fileread(fullfile(root,'docs','td3','cards.json')));
+cards = td3HumanText(jsondecode(fileread(fullfile(root,'docs','td3','cards.json'))));
 draft = td3DataAdapter("preset",root,"baseline-defaults");
 snapshot = td3DataAdapter("snapshot",root);
 detail = td3DataAdapter("detail",root,"");
@@ -14,21 +14,24 @@ fig = uifigure('Name','MCT464 | TD3 workstation','Position',[40 24 1780 1040],'T
     'Visible',visible,'CloseRequestFcn',@closeApp);
 main = uigridlayout(fig,[4 1]);
 main.RowHeight = {38,52,'1x',38}; main.Padding = 8; main.RowSpacing = 8;
-header = uigridlayout(main,[1 8]);
-header.ColumnWidth = {36,'1x',84,240,88,102,130,70}; header.Padding = [0 0 0 0];
+header = uigridlayout(main,[1 9]);
+header.ColumnWidth = {36,'1x',114,84,200,142,92,114,60}; header.Padding = [0 0 0 0];
 uilabel(header,'Text','Run','FontWeight','bold');
 runChoice = uidropdown(header,'Items',{'No run yet'},'ItemsData',{''}, ...
     'ValueChangedFcn',@refresh);
+showTests = uicheckbox(header,'Text','Show test runs','Value',false,'ValueChangedFcn',@refresh);
+showTests.Tooltip = 'Smoke: fixed 600-step checks. Dev: development training.';
 uilabel(header,'Text','Checkpoint','FontWeight','bold','HorizontalAlignment','right');
 checkpointChoice = uidropdown(header,'Items',{'No checkpoint yet'},'ItemsData',{''},'Enable','off', ...
-    'Tooltip','Used by Prepare checkpoint continuation (Train) and Evaluate. Empty evaluates policy.mat.');
-uibutton(header,'Text','Refresh','ButtonPushedFcn',@refresh);
+    'Tooltip','Used by Prepare checkpoint continuation (Train) and Evaluate. Empty evaluates policy.mat.', ...
+    'ValueChangedFcn',@(s,e) set(s,'Tooltip',char("Saved checkpoint: "+string(s.Value))));
+reloadButton = uibutton(header,'Text','Reload saved runs','ButtonPushedFcn',@refresh);
 uilabel(header,'Text','Settings detail');
 level = uidropdown(header,'Items',{'Basic','Advanced'},'ValueChangedFcn',@showSettings);
 uilabel(header,'Text','TD3 only','FontWeight','bold');
 statusGrid = uigridlayout(main,[2 1]); statusGrid.RowHeight = {26,'1x'}; statusGrid.Padding = 0; statusGrid.RowSpacing = 0;
 status = uilabel(statusGrid,'Text','[i] No run yet','FontSize',15,'FontWeight','bold');
-statusDetail = uilabel(statusGrid,'Text','Saved records | refresh every 5 s','WordWrap','on','FontSize',10);
+statusDetail = uilabel(statusGrid,'Text','Saved data | Reload saved runs to update','WordWrap','on','FontSize',10);
 tabs = uitabgroup(main);
 configure = uitab(tabs,'Title','Configure');
 trainTab = uitab(tabs,'Title','Train');
@@ -36,7 +39,7 @@ observe = uitab(tabs,'Title','Observe');
 diagnose = uitab(tabs,'Title','Diagnose');
 compare = uitab(tabs,'Title','Compare & Tune');
 evaluate = uitab(tabs,'Title','Evaluate & Export');
-footer = uilabel(main,'Text','[i] Draft changes do not alter an active run. Final seed 301 remains sealed.', ...
+footer = uilabel(main,'Text','[i] Settings changes apply to the next run. Final seed 301 is reserved for assessment.', ...
     'WordWrap','on','FontSize',10);
 
 % Configure: the selected row's full help is always readable beside its value.
@@ -44,21 +47,21 @@ cg = uigridlayout(configure,[6 2]);
 cg.RowHeight = {38,40,'2x','1x',40,36}; cg.ColumnWidth = {'2x','1x'};
 presets = uigridlayout(cg,[1 3]); presets.Layout.Column = [1 2];
 presets.ColumnWidth = {110,'1x',150}; presets.Padding = [0 0 0 0];
-uilabel(presets,'Text','Draft preset');
+uilabel(presets,'Text','Preset');
 presetChoice = uidropdown(presets,'Items',{'baseline-defaults','dev-tuned-v1','dev-tuned-v2-reward', ...
     'p3-td3-300k-v2-lr3e-4-actorl2-0'});
 uibutton(presets,'Text','Load preset','ButtonPushedFcn',@loadPreset);
-note = uilabel(cg,'Text','[i] Loading a preset only changes the draft. Select a setting for meaning, reason and range.', ...
+note = uilabel(cg,'Text','Load preset applies its settings to the next run. Select a setting to read its help.', ...
     'WordWrap','on'); note.Layout.Column = [1 2];
-settingsTable = uitable(cg,'ColumnName',{'Setting','Draft (edit)','Inspected value','Units: draft / run'}, ...
+settingsTable = uitable(cg,'ColumnName',{'Setting','Next run (edit)','Saved run','Units: next / saved'}, ...
     'ColumnEditable',[false true false false],'RowName',{},'ColumnWidth',{175,150,'1x',160}, ...
     'CellSelectionCallback',@settingHelp,'CellEditCallback',@editSetting);
 settingsHelp = uitextarea(cg,'Editable','off');
 configText = uitextarea(cg,'Editable','off'); configText.Layout.Column = [1 2];
-validateButton = uibutton(cg,'Text','Check draft + preflight','ButtonPushedFcn',@validateDraft);
-validateButton.Tooltip = 'Checks local input ranges. Backend preflight is also required before Start.';
-startButton = uibutton(cg,'Text','Start development / smoke','Enable','off','ButtonPushedFcn',@startRun);
-locked = uilabel(cg,'Text','[!] Shared task/reward and cfg.approved are read-only. Assessed training, final evaluation and submission require Ahmed and review.', ...
+validateButton = uibutton(cg,'Text','Check settings','ButtonPushedFcn',@validateDraft);
+validateButton.Tooltip = 'Checks input ranges and whether the run can start.';
+startButton = uibutton(cg,'Text','Start training','Enable','off','ButtonPushedFcn',@startRun);
+locked = uilabel(cg,'Text','Task and reward rules are read-only here. Final assessment is unavailable in this app.', ...
     'WordWrap','on'); locked.Layout.Column = [1 2];
 
 tg = uigridlayout(trainTab,[4 2]); tg.RowHeight = {58,44,'2x','1x'};
@@ -118,8 +121,8 @@ compareNote = uilabel(pg,'Text','[i] Selected run vs run 3 ckpt-0160083 on the s
 compareA = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
 compareB = uidropdown(pg,'Items',{'No run yet'},'ItemsData',{''},'ValueChangedFcn',@showComparison);
 comparisonText = uitextarea(pg,'Editable','off'); comparisonText.Layout.Column = [1 2];
-cloneButton = uibutton(pg,'Text','Copy full spec to fresh draft','Enable','off','ButtonPushedFcn',@cloneDraft);
-uilabel(pg,'Text','[i] Copy uses the run selected in the header to create a fresh draft; it never resumes automatically.','WordWrap','on');
+cloneButton = uibutton(pg,'Text','Copy settings to next run','Enable','off','ButtonPushedFcn',@cloneDraft);
+uilabel(pg,'Text','Copy settings from the run in the header. Start training begins a new run.','WordWrap','on');
 decisionText = uitextarea(pg,'Editable','off','Value', ...
     {'One-change review: record symptom, evidence, hypothesis, proposed change and expected metric.', ...
     'Use fresh matched seeds/budgets; label checkpoint reuse as warm-start unless exact continuation is verified.', ...
@@ -131,7 +134,7 @@ evaluationNote = uilabel(eg,'Text','[i] Selected run vs run 3 ckpt-0160083: same
 evalButton = uibutton(eg,'Text','Evaluate development cases','Enable','off','ButtonPushedFcn',@evaluateRun);
 exportButton = uibutton(eg,'Text','Export recorded evidence','Enable','off','ButtonPushedFcn',@exportRun);
 uilabel(eg,'Text','Final assessment: locked','FontWeight','bold','BackgroundColor',[0.99 0.99 0.95]);
-uilabel(eg,'Text','Ahmed approval and Nyx review required.','WordWrap','on','BackgroundColor',[0.99 0.99 0.95]);
+uilabel(eg,'Text','Final assessment is unavailable here.','WordWrap','on','BackgroundColor',[0.99 0.99 0.95]);
 evaluationTable = uitable(eg,'ColumnName',{'Evidence','Availability'},'RowName',{}, ...
     'CellSelectionCallback',@(s,e) showCases(e.Indices)); evaluationTable.Layout.Column = [1 2];
 caseTable = uitable(eg,'ColumnName',{'Cases'},'Data',{'Select an evaluation above to list its cases.'},'RowName',{});
@@ -140,13 +143,13 @@ benchmarkText = uitextarea(eg,'Editable','off'); benchmarkText.Layout.Row = 7; b
 evaluationFooter = uilabel(eg,'Text','No evaluation yet. Exports must include real case IDs, source/config provenance, failures and units.', ...
     'WordWrap','on'); evaluationFooter.Layout.Column = [1 2];
 evaluationFooter.Layout.Row = 6;
-caseKey = ""; compareKey = "";
+caseKey = "";
 
 % Native panels and the existing controls share the Progress 2 / Doritos palette.
 cg.RowHeight = {34,100,'1x',132,38,52}; cg.ColumnWidth = {'1.84x',620};
-settingsTable.Parent = panelGrid(cg,'Draft settings',[0.96 0.98 1],3,1);
+settingsTable.Parent = panelGrid(cg,'Next run settings',[0.96 0.98 1],3,1);
 settingsHelp.Parent = panelGrid(cg,'Setting help',[1 1 1],3,2);
-configText.Parent = panelGrid(cg,'Draft, recorded configuration & preflight',[0.96 0.97 0.98],4,[1 2]);
+configText.Parent = panelGrid(cg,'Next run and saved settings',[0.96 0.97 0.98],4,[1 2]);
 settingsTable.ColumnWidth = {210,220,'1x',120};
 configText.FontName = 'Consolas'; configText.FontSize = 11;
 
@@ -206,11 +209,10 @@ td3_style(fig,[40 24 1780 1040]);
 fig.AutoResizeChildren = 'off'; fig.SizeChangedFcn = @resizeApp; resizeApp();
 
 showSettings(); showPhase(); filterCards(""); refresh();
+tabs.SelectionChangedFcn = @selectTab;
 playback = timer('ExecutionMode','fixedSpacing','Period',0.05,'BusyMode','drop', ...
     'TimerFcn',@playTick,'ErrorFcn',@(s,e) pauseReplay());
-poller = timer('ExecutionMode','fixedSpacing','Period',5,'BusyMode','drop', ...
-    'TimerFcn',@refresh,'ErrorFcn',@(s,e) pollError());
-fig.UserData = struct('root',root,'timer',poller,'tabs',tabs,'settings',settingsTable, ...
+fig.UserData = struct('root',root,'showTests',showTests,'reloadButton',reloadButton,'tabs',tabs,'settings',settingsTable, ...
     'search',searchBox,'symptoms',symptoms,'status',status,'runChoice',runChoice, ...
     'level',level,'startButton',startButton,'stopButton',stopButton, ...
     'presetChoice',presetChoice,'loadPreset',@loadPreset,'playback',playback,'replayChoice',replayChoice, ...
@@ -220,7 +222,7 @@ fig.UserData = struct('root',root,'timer',poller,'tabs',tabs,'settings',settings
     'speedChoice',speedChoice,'cameraChoice',cameraChoice,'replayStatus',replayStatus,'replayAxes',replayAxes,'traceAxes',traceAxes, ...
     'differenceTable',differenceTable,'comparisonDetails',comparisonDetails,'trainMessage',trainMessage, ...
     'variantNote',note,'episodesTable',episodesTable,'benchmarkText',benchmarkText,'observationNote',observationNote);
-start(poller);
+% Saved data is reloaded only on user action; idle viewers own no polling timer.
 
     function refresh(varargin)
         if polling || ~isvalid(fig), return; end
@@ -228,24 +230,20 @@ start(poller);
         try
             snapshot = td3DataAdapter("snapshot",root);
             updateRunList(runChoice); updateRunList(compareA); updateRunList(compareB);
-            previousConfig = detail.config;
             detail = td3DataAdapter("detail",root,string(runChoice.Value));
-            if ~isequaln(previousConfig,detail.config), showSettings(); end
-            noteText = "[i] "+detail.configSource+". Draft overrides are shown separately.";
+            noteText = "[i] "+detail.configSource+". Next-run settings are shown separately.";
             noteText = noteText+newline+"Run variant: "+detail.variantText+newline+ ...
-                "Draft variant: "+td3DataAdapter("variant",root,draft);
+                "Next run variant: "+td3DataAdapter("variant",root,draft);
             if ~isempty(fieldnames(draft.rewardOverrides))
-                noteText = noteText+" [!] Draft uses a TD3-only reward variant; returns differ from the shared SAC scale.";
+                noteText = noteText+" [!] These TD3 reward settings use a different return scale.";
             end
-            note.Text = noteText;
+            note.Text = displayText(noteText);
             status.Text = "[i] " + replace(string(detail.state),"_"," ");
-            status.Tooltip = char(string(snapshot.reason)); statusDetail.Text = "Saved records | refresh every 5 s";
-            if ~isempty(snapshot.locks), statusDetail.Text = "[!] Run lock held: "+strjoin(snapshot.locks,", "); end
+            status.Tooltip = char(td3HumanText(string(snapshot.reason))); statusDetail.Text = "Reload saved runs to update. Smoke: 600-step checks; dev: development training.";
+            if ~isempty(snapshot.locks), statusDetail.Text = displayText("[!] Run lock held: "+strjoin(snapshot.locks,", ")); end
             statusDetail.Tooltip = char(string(snapshot.reason)); runChoice.Tooltip = char(string(runChoice.Value));
-            trainMessage.Text = string(detail.reason); if ~startsWith(trainMessage.Text,"["), trainMessage.Text = "[i] "+trainMessage.Text; end
+            trainMessage.Text = displayText(string(detail.reason)); if ~startsWith(trainMessage.Text,"["), trainMessage.Text = "[i] "+trainMessage.Text; end
             trainMessage.Text = "[i] Variant: "+detail.variantText+newline+trainMessage.Text;
-            metrics.Data = detail.summary;
-            configText.Value = configLines();
             setCapability(startButton,'start'); setCapability(stopButton,'stop');
             setCapability(resumeButton,'resume');
             setCapability(evalButton,'evaluate'); setCapability(exportButton,'export');
@@ -253,24 +251,43 @@ start(poller);
                 checkpointChoice.Items = {'No checkpoint yet'}; checkpointChoice.ItemsData = {''};
                 checkpointChoice.Enable = 'off';
             else
-                old = string(checkpointChoice.Value); checkpointChoice.Items = cellstr(detail.checkpoints);
+                old = string(checkpointChoice.Value); checkpointChoice.Items = cellstr(td3CheckpointLabels(detail.checkpoints));
                 checkpointChoice.ItemsData = cellstr(detail.checkpoints); checkpointChoice.Enable = 'on';
                 if ismember(old,detail.checkpoints), checkpointChoice.Value = char(old); else, checkpointChoice.Value = checkpointChoice.ItemsData{end}; end
             end
             checkpointChoice.Tooltip = char("Selected source: "+string(checkpointChoice.Value)+" | Used for Evaluate and checkpoint continuation.");
             resumeButton.Enable = onOff(snapshot.capabilities.resume && ~isempty(detail.checkpoints));
-            resumeButton.Tooltip = 'Prepares the complete saved spec and checkpoint path for review; Start still runs preflight. No exact continuation claim.';
-            if isempty(detail.checkpoints), resumeButton.Tooltip = 'No backend-verified checkpoint is available for the selected run.'; end
+            resumeButton.Tooltip = 'Loads saved settings and checkpoint for the next run. Training counters may restart.';
+            if isempty(detail.checkpoints), resumeButton.Tooltip = 'No saved checkpoint is available for this run.'; end
             cloneButton.Enable = onOff(~isempty(fieldnames(detail.spec)));
             cloneButton.Tooltip = 'Copies the complete saved spec, including overrides/reward/note, and clears resumeFrom.';
             if isempty(fieldnames(detail.spec)), cloneButton.Tooltip = 'Select a run with a readable complete saved spec.'; end
             updateReplayList();
+            renderSelectedTab();
+        catch err
+            status.Text = "[!] Reload failed: " + td3HumanText(string(err.message));
+            for button = [startButton stopButton resumeButton replayButton evalButton exportButton]
+                button.Enable = 'off'; button.Tooltip = char(status.Text);
+            end
+        end
+    end
+
+    function selectTab(varargin)
+        if tabs.SelectedTab~=observe, pauseReplay(); end
+        renderSelectedTab();
+    end
+
+    function renderSelectedTab()
+        % Plot and table work belongs to the visible tab, never an idle timer.
+        if tabs.SelectedTab==configure
+            showSettings(); configText.Value = configLines();
+        elseif tabs.SelectedTab==trainTab
+            metrics.Data = td3HumanText(detail.summary);
             setTelemetry(learningTable,detail.learning,'No learner rows yet. NaN means no update, never zero loss.');
             setTelemetry(eventsTable,detail.events,'No recorded events yet.');
             setTelemetry(episodesTable,detail.episodes,'No recorded episodes yet.');
             if ~isempty(detail.episodes), episodesTable.ColumnName = friendlyNames(detail.episodes.Properties.VariableNames); end
             episodesTable.Tooltip = 'Start waypoint is the first target in this episode. Waypoints counts targets reached this episode; earlier targets were skipped. Older runs have no StartWaypoint column.';
-            benchmarkText.Value = td3DataAdapter("benchmark",root,string(runChoice.Value));
             if isempty(detail.episodes)
                 emptyAxes(returnAxes,'Episode return','No recorded episodes yet');
             else
@@ -281,36 +298,32 @@ start(poller);
                 returnAxes.Visible = 'on'; grid(returnAxes,'on'); box(returnAxes,'on'); returnAxes.FontSize = 11; returnAxes.Color = [1 1 1];
                 xlabel(returnAxes,'Environment steps'); ylabel(returnAxes,'Episode return (reward sum)');
             end
+        elseif tabs.SelectedTab==evaluate
+            benchmarkText.Value = displayText(td3DataAdapter("benchmark",root,string(runChoice.Value)));
             if isempty(detail.evaluations)
                 evaluationTable.ColumnName = {'Evidence','Availability'};
                 evaluationTable.Data = {'Development evaluation','No evaluation of this run yet'};
                 caseTable.ColumnName = {'Cases'}; caseTable.Data = {'No evaluation selected.'}; caseKey = "";
                 evaluationFooter.Text = 'No evaluation of this run yet. Choose a checkpoint in the header, then Evaluate development cases.';
             else
-                evaluationTable.Data = detail.evaluations;
+                rows = detail.evaluations; rows.Evaluation = displayText(rows.Evaluation);
+                evaluationTable.Data = rows;
                 evaluationTable.ColumnName = friendlyNames(detail.evaluations.Properties.VariableNames);
                 if ~ismember(caseKey,detail.evaluationFolders), showCases([1 1]); end
                 evaluationFooter.Text = sprintf(['%d evaluation(s) of this run, newest first. Click a row to list its cases; ' ...
                     'replay any case in Observe (Greedy frozen entries). Export has no API yet.'],numel(detail.evaluationFolders));
             end
+        elseif tabs.SelectedTab==compare
             if isempty(compareA.Value), compareA.Value = runChoice.Value; end
             if isempty(compareB.Value) && ~isempty(compareA.Value)
                 others = setdiff(string(compareB.ItemsData),["" string(compareA.Value)],'stable');
                 baseline = "td3-dev-20261212-100303-651";
-                if ismember(baseline,others)
-                    compareB.Value = char(baseline);
-                elseif ~isempty(others)
-                    compareB.Value = char(others(1));
-                end
+                if ismember(baseline,others), compareB.Value = char(baseline);
+                elseif ~isempty(others), compareB.Value = char(others(1)); end
             end
-            fromTimer = ~isempty(varargin) && isa(varargin{1},'timer');
-            showComparison(~fromTimer);
-            if ~fromTimer && strcmp(symptoms.Enable,'on'), showDiagnostic(); end
-        catch err
-            status.Text = "[!] Refresh failed: " + string(err.message);
-            for button = [startButton stopButton resumeButton replayButton evalButton exportButton]
-                button.Enable = 'off'; button.Tooltip = char(status.Text);
-            end
+            showComparison();
+        elseif tabs.SelectedTab==diagnose && strcmp(symptoms.Enable,'on')
+            showDiagnostic();
         end
     end
 
@@ -320,10 +333,13 @@ start(poller);
 
     function updateRunList(control)
         old = string(control.Value);
-        ids = string({snapshot.runs.id});
-        control.Items = cellstr(["No run selected" ids]); control.ItemsData = cellstr(["" ids]);
+        rows = snapshot.runs;
+        if ~showTests.Value, rows = rows(~strcmp({rows.mode},'smoke')); end
+        ids = string({rows.id});
+        control.Items = cellstr(["No run selected" string({rows.label})]); control.ItemsData = cellstr(["" ids]);
         control.Enable = 'on';
         if ismember(old,["" ids]), control.Value = char(old); else, control.Value = ''; end
+        control.Tooltip = char(string(control.Value));
     end
 
     function setCapability(button,capability)
@@ -333,8 +349,8 @@ start(poller);
         button.Enable = onOff(available);
         switch capability
             case 'start'
-                button.Tooltip = 'Explicit confirmation and backend preflight are required; td3_launch starts a background worker.';
-                if ~available, button.Tooltip = 'Backend contract or td3RunSpec / td3_preflight / td3_launch is unavailable.'; end
+                button.Tooltip = 'Review the settings, then confirm Start. Training runs in a background MATLAB.';
+                if ~available, button.Tooltip = 'Training support is unavailable.'; end
             case 'stop'
                 button.Tooltip = 'Select a starting/running/stopping run. A stop request is not confirmation of a saved checkpoint.';
             case 'evaluate'
@@ -371,9 +387,9 @@ start(poller);
             ['What it does: ' setting.meaning]; ''; ['Why it matters: ' setting.why]; ''; ...
             ['Valid range: ' setting.validRange]; ''; ['Source: ' setting.provenance]};
         if isNoiseSetting(string(setting.id))
-            settingsHelp.Value{2} = char("Units: draft "+noiseUnits(draft)+" / inspected "+noiseUnits(detail.config));
-            settingsHelp.Value = [string(settingsHelp.Value); ""; "Draft noise units: "+noiseUnits(draft); ...
-                "Inspected noise units: "+noiseUnits(detail.config); ...
+            settingsHelp.Value{2} = char("Units: next run "+noiseUnits(draft)+" / saved "+noiseUnits(detail.config));
+            settingsHelp.Value = [string(settingsHelp.Value); ""; "Next run noise units: "+noiseUnits(draft); ...
+                "Saved noise units: "+noiseUnits(detail.config); ...
                 "With action scaling, 1 agent unit = 0.01 rad. Full variant/noiseRad provenance is recorded below."];
         end
     end
@@ -396,7 +412,7 @@ start(poller);
             end
             problems = td3DataAdapter("validate",root,candidate);
             if isempty(problems)
-                draft = candidate; footer.Text = "[i] Draft updated. Selected run is unchanged. Check the diff before Start.";
+                draft = candidate; footer.Text = "[i] Settings updated for the next run. Review them before Start.";
             else
                 footer.Text = "[!] " + strjoin(problems," ");
             end
@@ -405,19 +421,19 @@ start(poller);
     end
 
     function lines = configLines()
-        lines = ["Draft variant: "+td3DataAdapter("variant",root,draft); "Run variant: "+detail.variantText; ...
-            "Draft proposals (explicit Start confirmation required):"; string(jsonencode(draft,PrettyPrint=true)); ...
-            detail.configSource+":"; string(jsonencode(detail.config,PrettyPrint=true))];
-        lines = splitlines(strjoin(lines,newline));
+        lines = ["Next run variant: "+td3DataAdapter("variant",root,draft); "Run variant: "+detail.variantText; ...
+            "Next run settings:"; string(jsonencode(td3HumanText(draft),PrettyPrint=true)); ...
+            detail.configSource+":"; string(jsonencode(td3HumanText(detail.config),PrettyPrint=true))];
+        lines = splitlines(displayText(strjoin(lines,newline)));
     end
 
     function loadPreset(varargin)
         try
             draft = td3DataAdapter("preset",root,string(presetChoice.Value));
             showSettings(); configText.Value = configLines(); refresh();
-            footer.Text = "[i] Loaded recorded preset into draft only. Review overrides, reward weights and saved approval note before Start.";
+            footer.Text = "[i] Preset applied to the next run. Review the settings before Start.";
         catch err
-            footer.Text = "[!] "+string(err.message);
+            footer.Text = "[!] "+td3HumanText(string(err.message));
         end
     end
 
@@ -455,10 +471,10 @@ start(poller);
         if ~isempty(problems), footer.Text = "[!] "+strjoin(problems," "); return; end
         try
             checks = td3DataAdapter("preflight",root,draft);
-            configText.Value = [configLines(); "Backend preflight:"; string(checks.Check)+" | "+string(checks.Status)+" | "+string(checks.Detail)];
-            footer.Text = "[i] Preflight finished. Review pass/warn/fail details. No run was launched.";
+            configText.Value = [configLines(); "Run checks:"; td3HumanText(string(checks.Check)+" | "+string(checks.Status)+" | "+string(checks.Detail))];
+            footer.Text = "[i] Settings checked. Review the results below.";
         catch err
-            footer.Text = "[!] "+string(err.message);
+            footer.Text = "[!] "+td3HumanText(string(err.message));
         end
     end
 
@@ -490,7 +506,7 @@ start(poller);
         diagnosticText.Value = {['[?] ' card.title]; ''; ['Inspect: ' card.inspect]; ''; ...
             ['Decide & act: ' card.decision]; ''; ['Verify: ' card.verify]; ''; ...
             ['Relevant plots / metrics: ' card.metrics]; ''; ...
-            ['Selected run: ' char(runChoice.Value)]; ...
+            char("Selected run: "+displayText(string(runChoice.Value))); ...
             'Use the Train and Observe tabs for recorded evidence. No automatic diagnosis or tuning.'};
     end
 
@@ -516,7 +532,7 @@ start(poller);
         rows = td3DataAdapter("evalcases",root,folder); caseKey = folder;
         [~,name] = fileparts(folder);
         if isempty(rows)
-            caseTable.ColumnName = {'Cases'}; caseTable.Data = {char("No readable cases in "+name)};
+            caseTable.ColumnName = {'Cases'}; caseTable.Data = {char(displayText("No readable cases in "+name))};
         else
             names = rows.Properties.VariableNames; names{1} = 'Case ID';
             caseTable.Tooltip = char("Recorded evaluation: "+name);
@@ -525,13 +541,11 @@ start(poller);
         end
     end
     function showComparison(varargin)
+        compareA.Tooltip = char(string(compareA.Value)); compareB.Tooltip = char(string(compareB.Value));
         if isempty(compareA.Value) || isempty(compareB.Value)
             comparisonText.Value = {'Choose run A and run B above to compare their recorded configurations and metrics.'};
             differenceTable.Data = cell(0,3); comparisonDetails.Value = {'No pair selected.'}; return;
         end
-        key = string(compareA.Value)+"|"+string(compareB.Value);
-        if isscalar(varargin) && islogical(varargin{1}) && ~varargin{1} && key==compareKey, return; end % Polling: only a new pair recomputes.
-        compareKey = key;
         a = td3DataAdapter("detail",root,string(compareA.Value));
         b = td3DataAdapter("detail",root,string(compareB.Value));
         lines = ["A: "+string(compareA.Value); "B: "+string(compareB.Value)]; differenceRows = cell(0,3);
@@ -540,7 +554,7 @@ start(poller);
         if numel(benchmarkB)>3, benchmarkB = benchmarkB(4:end); end % Target and baseline were already shown for A.
         lines = [lines; benchmarkA; "Run B frozen benchmark:"; benchmarkB];
         if strcmp(compareA.Value,compareB.Value), lines(end+1) = "[i] Select two different runs for a comparison."; end
-        [pa,ta] = leaves(a.config,""); [pb,tb] = leaves(b.config,""); differences = 0;
+        [pa,ta] = leaves(td3HumanText(a.config),""); [pb,tb] = leaves(td3HumanText(b.config),""); differences = 0;
         for leaf = union(pa,pb,'stable').' % Leaf settings, so one changed option is one line.
             av = "<absent>"; bv = av;
             if any(pa==leaf), av = ta(find(pa==leaf,1)); end
@@ -550,21 +564,21 @@ start(poller);
             end
         end
         if differences == 0, lines(end+1) = "No recorded configuration differences."; end
-        differenceTable.Data = differenceRows;
-        comparisonDetails.Value = splitlines("Run A: "+string(compareA.Value)+newline+ ...
-            string(jsonencode(a.config,PrettyPrint=true))+newline+"Run B: "+string(compareB.Value)+newline+ ...
-            string(jsonencode(b.config,PrettyPrint=true)));
+        differenceTable.Data = td3HumanText(differenceRows);
+        comparisonDetails.Value = splitlines(displayText("Run A: "+string(compareA.Value)+newline+ ...
+            string(jsonencode(td3HumanText(a.config),PrettyPrint=true))+newline+"Run B: "+string(compareB.Value)+newline+ ...
+            string(jsonencode(td3HumanText(b.config),PrettyPrint=true))));
         lines(end+1) = "[!] Comparable case IDs, shared/source fingerprints and budgets must be verified before interpreting outcomes.";
         lines = [lines; ""; "Recorded A status / metrics:"; string(a.summary(:,1))+": "+string(a.summary(:,2)); ...
             ""; "Recorded B status / metrics:"; string(b.summary(:,1))+": "+string(b.summary(:,2))];
-        comparisonText.Value = lines;
+        comparisonText.Value = displayText(lines);
     end
 
     function cloneDraft(varargin)
         draft = detail.spec; draft.resumeFrom = '';
         name = char(draft.name); draft.name = [name(1:min(numel(name),40)) '-variant'];
         showSettings(); configText.Value = configLines(); tabs.SelectedTab = configure;
-        footer.Text = "[i] Full saved spec copied to fresh draft. Saved overrides and approval note are visible for review.";
+        footer.Text = "[i] Saved settings copied to the next run. Review them before Start.";
     end
 
     function startRun(varargin)
@@ -577,15 +591,14 @@ start(poller);
             "TD3 reward overrides: "+valueText(draft.rewardOverrides); ...
             "TD3 variant: "+td3DataAdapter("variant",root,draft); ...
             "Checkpoint source: "+string(draft.resumeFrom); ...
-            "Recorded approval note: "+string(draft.approvalNote); ...
-            "Start checks preflight, then launches a background MATLAB worker."];
+            "Start checks the settings, then launches a background MATLAB worker."];
         if ~isempty(fieldnames(draft.rewardOverrides))
             lines(end+1) = "[!] TD3 reward variant: returns differ from the shared SAC reward scale.";
         end
         if ~isempty(fresh.locks)
             lines = ["[!] Another run holds run.lock. Starting an additional worker can compete for resources:"; fresh.locks; ""; lines];
         end
-        choice = uiconfirm(fig,strjoin(lines,newline),'Review proposed development configuration', ...
+        choice = uiconfirm(fig,displayText(strjoin(lines,newline)),'Review training settings', ...
             'Options',{'Start','Cancel'},'DefaultOption',2,'CancelOption',2);
         if strcmp(choice,'Start'), perform("start",draft); end
     end
@@ -597,9 +610,9 @@ start(poller);
         try
             draft = td3DataAdapter("continuation",root,string(runChoice.Value),string(checkpointChoice.Value));
             tabs.SelectedTab = configure; showSettings(); configText.Value = configLines();
-            footer.Text = '[i] Continuation draft prepared. MATLAB train() counters may restart; preflight must pass before an explicit Start.';
+            footer.Text = '[i] Checkpoint settings loaded for the next run. Training counters may restart. Review settings before Start.';
         catch err
-            footer.Text = "[!] "+string(err.message);
+            footer.Text = "[!] "+td3HumanText(string(err.message));
         end
     end
     function updateReplayList()
@@ -609,7 +622,7 @@ start(poller);
             replayChoice.Enable = 'off'; replayButton.Enable = 'off';
             replayButton.Tooltip = 'No saved training/evaluation trace is available.';
         else
-            replayChoice.Items = {detail.replays.label}; replayChoice.ItemsData = 1:numel(detail.replays);
+            replayChoice.Items = cellstr(displayText(string({detail.replays.label}))); replayChoice.ItemsData = 1:numel(detail.replays);
             if isnumeric(old) && ismember(old,replayChoice.ItemsData), replayChoice.Value = old; end
             replayChoice.Enable = 'on'; replayButton.Enable = onOff(snapshot.capabilities.replay);
             replayButton.Tooltip = 'Reads a saved trace into these axes; never executes a rollout.';
@@ -623,15 +636,16 @@ start(poller);
         try
             releaseReplay();
             item = detail.replays(replayChoice.Value);
+            replayChoice.Tooltip = char(string(item.source));
             replay = td3DataAdapter("replay",root,item,replayAxes); title(replayAxes,"");
             replayKey = string(runChoice.Value); replayIndex = 0;
             scrub.Limits = [0 max(1,replay.n)]; scrub.MajorTicks = unique(round(linspace(0,replay.n,5))); playback.Period = replay.dt;
             for control = [playButton resetButton backButton stepButton], control.Enable = 'on'; end
             scrub.Enable = 'on'; traceMetric.Enable = 'on'; speedChoice.Enable = 'on'; cameraChoice.Enable = 'on'; cameraChoice.Value = 1;
-            observationNote.Text = "[i] "+replay.label+" | "+replay.caseId+". Playback speed is local to this viewer and never pauses training.";
+            observationNote.Text = displayText("[i] "+replay.label+" | "+replay.caseId+". Playback speed is local to this viewer and never pauses training.");
             seek(0); plotTrace();
         catch err
-            releaseReplay(); footer.Text = "[!] "+string(err.message);
+            releaseReplay(); footer.Text = "[!] "+td3HumanText(string(err.message));
         end
     end
     function seek(index)
@@ -698,12 +712,14 @@ start(poller);
     end
     function playTick(varargin)
         % Real-time pace: show the step due at this wall time, skipping frames the renderer cannot keep up with.
-        if isempty(replay) || replayIndex>=replay.n, pauseReplay(); return; end
+        if isempty(replay) || replayIndex>=replay.n || tabs.SelectedTab~=observe || strcmp(fig.Visible,'off')
+            pauseReplay(); return;
+        end
         try
             due = min(replay.n,playFrom+floor(toc(playClock)*speedChoice.Value/replay.dt));
             if due>replayIndex, renderReplay(due); end
         catch err
-            pauseReplay(); footer.Text = "[!] Playback: "+string(err.message);
+            pauseReplay(); footer.Text = "[!] Playback: "+td3HumanText(string(err.message));
         end
     end
     function pauseReplay()
@@ -747,27 +763,37 @@ start(poller);
     end
     function evaluateRun(varargin)
         source = string(checkpointChoice.Value); if source=="", source = "policy.mat"; end
-        choice = uiconfirm(fig,"Evaluate "+string(runChoice.Value)+" / "+source+ ...
-            " on the 10 seed-201 tuning cases in a background MATLAB? No learning, no exploration; seed 301 is not used.", ...
+        choice = uiconfirm(fig,displayText("Evaluate "+string(runChoice.Value)+" / "+source+ ...
+            " on the 10 seed-201 tuning cases in a background MATLAB? No learning, no exploration; seed 301 is not used."), ...
             'Start development evaluation','Options',{'Evaluate','Cancel'},'DefaultOption',2,'CancelOption',2);
         if strcmp(choice,'Evaluate'), perform("evaluate",string(runChoice.Value),string(checkpointChoice.Value)); end
     end
     function exportRun(varargin)
         perform("export",string(runChoice.Value));
     end
+    function value = displayText(value)
+        value = string(td3HumanText(value));
+        for run = snapshot.runs
+            value = replace(value,string(run.id),string(run.label));
+        end
+        ids = unique(string(regexp(char(strjoin(value(:),newline)), ...
+            'td3-eval-\d{8}-\d{6}-\d{3}','match')));
+        for id = ids
+            stamp = extractAfter(id,'td3-eval-');
+            date = string(datetime(extractBefore(stamp,16),'InputFormat','yyyyMMdd-HHmmss', ...
+                'Format','d MMM HH:mm','Locale','en_GB'));
+            value = replace(value,id,"Test · "+date);
+        end
+    end
     function perform(action,varargin)
         try
             message = td3DataAdapter(action,root,varargin{:});
-            footer.Text = "[i] " + string(message); refresh();
+            footer.Text = "[i] " + displayText(string(message)); refresh();
         catch err
-            footer.Text = "[!] " + string(err.message);
+            footer.Text = "[!] " + td3HumanText(string(err.message));
         end
     end
-    function pollError()
-        if isvalid(fig), status.Text = '[!] Status refresh stopped. Use Refresh to retry.'; end
-    end
     function closeApp(varargin)
-        if exist('poller','var') && isvalid(poller), stop(poller); delete(poller); end
         releaseReplay();
         if ~isempty(playback) && isvalid(playback), delete(playback); end
         delete(fig); % Closing the viewer never claims to stop a training worker.

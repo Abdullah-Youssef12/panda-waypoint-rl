@@ -33,11 +33,13 @@ short = find(ismember(index.Episode,data.episodes.Episode(data.episodes.StartWay
 assert(~isempty(short)); td3_replay_selfcheck(fullfile(root,'output',id),index.Episode(short));
 beforeFigures = numel(findall(groot,'Type','figure')); beforeTimers = numel(timerfindall);
 app = td3_workstation(root); cleanup = onCleanup(@() closeIfValid(app)); ui = app.UserData;
-ui.runChoice.Value = id; ui.runChoice.ValueChangedFcn(ui.runChoice,[]); stop(ui.timer);
+ui.runChoice.Value = id; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
 assert(strcmp(ui.status.Text,'[i] stopped') && strcmp(ui.stopButton.Enable,'off'));
 assert(strcmp(ui.checkpointChoice.Value,'ckpt-0200360'));
 assert(any(contains(string(ui.configText.Value),'joint-limit barrier 0.5 within 0.3 rad')));
+selectTab(ui,'Train');
 assert(istable(ui.episodesTable.Data) && height(ui.episodesTable.Data)==1436);
+selectTab(ui,'Evaluate & Export');
 assert(height(ui.caseTable.Data)==10);
 % Verify the actual plotted points, not just the adapter's episode table.
 axesList = findall(app,'Type','axes'); foundCurve = false;
@@ -49,8 +51,9 @@ for ax = axesList'
     end
 end
 assert(foundCurve);
+selectTab(ui,'Observe');
 for k = 1:height(cases)
-    choice = find(contains(string(ui.replayChoice.Items),evalId) & ...
+    choice = find(contains(string(ui.replayChoice.Items),'Test · 13 Dec 00:08') & ...
         endsWith(string(ui.replayChoice.Items),string(cases.CaseId(k))),1);
     assert(~isempty(choice)); ui.replayChoice.Value = choice;
     ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
@@ -62,7 +65,7 @@ end
 resume = findobj(app,'Text','Prepare checkpoint continuation'); assert(strcmp(resume.Enable,'on'));
 resume.ButtonPushedFcn(resume,[]); % Draft only; deliberately do not press Start or preflight.
 assert(any(contains(string(ui.configText.Value),'ckpt-0200360')));
-assert(contains(string(ui.footer.Text),'Continuation draft prepared'));
+assert(contains(string(ui.footer.Text),'Checkpoint settings loaded for the next run'));
 clear cleanup;
 assert(numel(findall(groot,'Type','figure'))==beforeFigures && numel(timerfindall)==beforeTimers);
 fprintf('RUN5_APPCHECK_PASS figures=%d timers=%d (saved data only)\n',beforeFigures,beforeTimers);
@@ -70,4 +73,9 @@ end
 
 function closeIfValid(f)
 if isvalid(f), close(f); end
+end
+
+function selectTab(ui,title)
+ui.tabs.SelectedTab = findobj(ui.tabs,'Title',title);
+ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 end

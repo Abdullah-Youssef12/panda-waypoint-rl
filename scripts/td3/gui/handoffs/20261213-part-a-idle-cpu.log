@@ -1,0 +1,2 @@
+13-Dec-2026 04:09:20 phase=before timers=2 running=1 cpu%OfOneCore=[84.20 76.01 69.45] mean=76.55 source=D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\scripts\td3\gui\td3_workstation.m
+13-Dec-2026 04:12:02 phase=after timers=1 running=0 cpu%OfOneCore=[1.04 0.36 1.09] mean=0.83 source=D:\University\Selected Topics in Robotics and AI MCT464\Reinforcement Learning Project\panda-waypoint-rl\scripts\td3\gui\td3_workstation.m

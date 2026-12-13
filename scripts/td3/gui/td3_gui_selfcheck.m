@@ -83,6 +83,7 @@ assert(~any(cell2mat(struct2cell(missing.capabilities))));
 if openWindow
     f = td3_workstation(root,"off"); cleanup = onCleanup(@() closeIfValid(f));
     ui = f.UserData;
+    ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
     assert(numel(ui.tabs.Children) == 6);
     assert(strcmp(ui.level.Value,'Basic'));
     countBasic = size(ui.settings.Data,1);
@@ -102,13 +103,15 @@ if openWindow
         assert(any(contains(string(ui.trainMessage.Text),'Variant: input scale')));
         noiseRow = find(strcmp(ui.settings.Data(:,1),'Exploration noise scale'),1);
         assert(contains(string(ui.settings.Data{noiseRow,4}),'rad / agent x 0.01 rad'));
+        selectTab(ui,'Train');
         if istable(ui.episodesTable.Data)
             assert(ismember('StartWaypoint',ui.episodesTable.Data.Properties.VariableNames));
         else
             assert(contains(string(ui.episodesTable.Data{1}),'No recorded episodes yet'));
         end
+        selectTab(ui,'Evaluate & Export');
         assert(any(contains(string(ui.benchmarkText.Value),'ckpt-0160083')));
-        assert(~startsWith(string(ui.status.Text),'[!] Refresh failed'));
+        assert(~startsWith(string(ui.status.Text),'[!] Reload failed'));
     end
     % Read-only real-data integration. No Start/Stop/preflight callbacks are invoked.
     for k = 1:numel(snapshot.runs)
@@ -117,6 +120,7 @@ if openWindow
         ui.runChoice.Value = snapshot.runs(k).id; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
         assert(strcmp(ui.replayButton.Enable,'on'));
         countFigures = numel(findall(groot,'Type','figure'));
+        selectTab(ui,'Observe');
         ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
         assert(strcmp(ui.scrub.Enable,'on'),'%s: %s',string(snapshot.runs(k).id),strjoin(string(ui.footer.Text),' '));
         assert(numel(findall(groot,'Type','figure'))==countFigures);
@@ -125,12 +129,18 @@ if openWindow
         assert(strcmp(ui.scrub.Enable,'off'));
         break
     end
-    timerHandle = ui.timer; playbackHandle = ui.playback;
-    close(f); assert(~isvalid(timerHandle) && ~isvalid(playbackHandle));
+    playbackHandle = ui.playback;
+    assert(~isfield(ui,'timer') && strcmp(playbackHandle.Running,'off'));
+    close(f); assert(~isvalid(playbackHandle));
 end
 disp('TD3_GUI_SELFCHECK_PASS (no training)');
 end
 
 function closeIfValid(f)
 if isvalid(f), close(f); end
+end
+
+function selectTab(ui,title)
+ui.tabs.SelectedTab = findobj(ui.tabs,'Title',title);
+ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 end

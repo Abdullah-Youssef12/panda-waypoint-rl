@@ -9,7 +9,7 @@ arguments (Repeating)
 end
 switch action
     case "snapshot"
-        data = struct('runs',struct('id',{},'folder',{}),'locks',strings(0,1), ...
+        data = struct('runs',struct('id',{},'folder',{},'mode',{},'label',{}),'locks',strings(0,1), ...
             'reason',"No run yet. Backend contract is unavailable.",'capabilities', ...
             struct('start',false,'stop',false,'resume',false,'evaluate',false,'replay',false,'export',false));
         if ~contractReady(root), return; end
@@ -21,7 +21,7 @@ switch action
         data.capabilities.resume = hasFunction(root,'td3_run_spec');
         data.capabilities.replay = hasFunction(root,'td3_replay');
         data.capabilities.evaluate = hasFunction(root,'td3_evaluate_launch') && hasFunction(root,'td3_list_evals');
-        data.reason = "Saved telemetry; refresh every 5 s. Evaluate starts a background worker (td3_evaluate_launch); export has no API.";
+        data.reason = "Saved telemetry; use Reload saved runs to update. Evaluate starts a background worker (td3_evaluate_launch); export has no API.";
         if ~isempty(data.locks), data.reason = data.reason+" [!] "+strjoin(data.locks," | "); end
     case "preset"
         name = string(varargin{1});
@@ -191,7 +191,7 @@ yes = isfile(p) && contains(fileread(p),'td3-contract/1');
 end
 
 function runs = listRuns(root)
-runs = struct('id',{},'folder',{});
+runs = struct('id',{},'folder',{},'mode',{},'label',{});
 if ~hasFunction(root,'td3_list_runs'), return; end
 prepareBackend(root); rows = td3_list_runs(fullfile(root,'output'));
 for k = 1:height(rows)
@@ -200,8 +200,9 @@ for k = 1:height(rows)
         run = readJson(fullfile(rows.Folder(k),'run.json'),'td3-run/1');
         if ~isfield(run,'mode') || ~ismember(string(run.mode),["smoke","dev"]), continue; end
     end
-    runs(end+1) = struct('id',char(rows.RunId(k)),'folder',char(rows.Folder(k))); %#ok<AGROW>
+    runs(end+1) = struct('id',char(rows.RunId(k)),'folder',char(rows.Folder(k)),'mode',char(rows.Mode(k)),'label',''); %#ok<AGROW>
 end
+runs = td3RunLabels(runs);
 end
 
 function warnings = lockWarnings(root)
