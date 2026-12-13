@@ -39,12 +39,12 @@ ui.tabs.SelectionChangedFcn(ui.tabs,[]);
 ui.compareA.Value = run3;
 others = string(ui.compareB.ItemsData); others = others(others~="" & others~=run3);
 assert(~isempty(others)); ui.compareB.Value = char(others(1)); ui.compareB.ValueChangedFcn(ui.compareB,[]);
-assert(~isempty(ui.differenceTable.Data) && numel(ui.comparisonDetails.Value)>1);
+assert(~isempty(ui.differenceTable.Data) && ~isempty(ui.testMetrics.Data));
 disp('STYLE_TRANSPORT_COMPARE_PASS');
 folder = fullfile(root,'docs','td3','evidence','app-ready');
 if capture
-    names = {'Configure','Train','Observe','Diagnose','Compare & Tune','Evaluate & Export'};
-    files = {'1-configure','2-train','3-observe','4-diagnose','5-compare','6-evaluate'};
+    names = {'Configure','Train','Observe','Compare & Tune','Evaluate & Export'};
+    files = {'1-configure','2-train','3-observe','4-compare','5-evaluate'};
     for k = 1:numel(names)
         app.WindowState = 'normal'; app.Position = [24 24 1280 860];
         ui.tabs.SelectedTab = findobj(ui.tabs,'Title',names{k}); ui.tabs.SelectionChangedFcn(ui.tabs,[]); drawnow; pause(0.5);

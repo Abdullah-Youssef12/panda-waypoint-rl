@@ -14,7 +14,9 @@ reward = uilabel(grid,'Text','Step reward: unavailable');
 completed = uilabel(grid,'Text','Targets completed: unavailable');
 status = struct('update',@update,'reset',@reset,'outcome',outcome,'step',step,'dwell',dwell);
     function update(frame,index,count,holdSteps)
-        outcome.Text = "[i] "+replace(string(frame.outcome),"_"," ");
+        label = replace(string(frame.outcome),"_"," ");
+        if strlength(label)>0, label = upper(extractBefore(label,2))+extractAfter(label,1); end
+        outcome.Text = label;
         outcome.FontColor = [0.35 0.39 0.44];
         if frame.outcome=="success"
             outcome.FontColor = [0.16 0.60 0.36];

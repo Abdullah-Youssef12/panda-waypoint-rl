@@ -26,10 +26,10 @@ for control = findall(fig).'
         control.FontSize = 12; control.FontWeight = 'bold';
     elseif isa(control,'matlab.ui.control.Button')
         color = [];
-        if any(strcmp(control.Text,{'Check settings','Load saved trace','Play'})), color = [0.12 0.48 0.84]; end
-        if any(strcmp(control.Text,{'Start training','Evaluate development cases'})), color = [0.10 0.58 0.30]; end
-        if strcmp(control.Text,'Request safe stop'), color = [0.72 0.24 0.24]; end
-        if any(strcmp(control.Text,{'Load preset','Prepare checkpoint continuation','Copy settings to next run'})), color = [0.48 0.32 0.76]; end
+        if any(strcmp(control.Text,{'Run a short check','Load saved trace','Play','Export recorded evidence'})), color = [0.12 0.48 0.84]; end
+        if any(strcmp(control.Text,{'Start new run','Evaluate development cases'})), color = [0.10 0.58 0.30]; end
+        if strcmp(control.Text,'Stop run'), color = [0.72 0.24 0.24]; end
+        if any(strcmp(control.Text,{'Apply preset','Copy Run A settings to next run'})), color = [0.48 0.32 0.76]; end
         if ~isempty(color), control.BackgroundColor = color; control.FontColor = [1 1 1]; control.FontWeight = 'bold'; end
     end
 end

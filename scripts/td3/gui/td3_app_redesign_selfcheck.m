@@ -30,7 +30,8 @@ ui.presetChoice.Value = 'p3-td3-300k-v2-lr3e-4-actorl2-0'; ui.presetChoice.Value
 assert(isequaln(ui.settings.Data,beforeDraft),'Selecting a preset must only preview it.');
 assert(contains(string(ui.presetExplanation.Text),'0.0003'));
 ui.presetChoice.Value = 'baseline-defaults'; ui.loadPreset();
-ui.showSettingCode(); assert(any(contains(string(ui.configText.Value),'td3RunSpec.m')));
+ui.showSettingCode(); assert(any(contains(string(ui.settingsHelp.Value),'td3RunSpec.m')));
+assert(isscalar(findall(app,'Type','uitextarea')),'Only the setting help box may hold text; no code or JSON panes.');
 
 ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
 smoke = find(startsWith(string(ui.runChoice.ItemsData),'td3-smoke-'),1); assert(~isempty(smoke));
@@ -41,33 +42,33 @@ ui.runChoice.Value = run5; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
 assert(strcmp(ui.runChoice.Tooltip,run5));
 assert(startsWith(string(ui.checkpointChoice.Items{end}),"#"+numel(ui.checkpointChoice.Items)));
 assert(strcmp(ui.checkpointChoice.Value,'ckpt-0200360'));
-selectTab(ui,'Evaluate & Export'); rows = ui.episodesTable.Data; assert(height(rows)==1436);
-selectTab(ui,'Configure'); ui.episodesTable.Data = {'hidden tab sentinel'};
+selectTab(ui,'Evaluate & Export'); rows = ui.evaluationTable.Data; assert(~isempty(rows));
+selectTab(ui,'Configure'); ui.evaluationTable.Data = {'hidden tab sentinel'};
 ui.reloadButton.ButtonPushedFcn(ui.reloadButton,[]);
-assert(isequal(ui.episodesTable.Data,{'hidden tab sentinel'}));
+assert(isequal(ui.evaluationTable.Data,{'hidden tab sentinel'}));
 pause(6); % Longer than the removed five-second poll: no timer rewrites hidden tabs.
-assert(isequal(ui.episodesTable.Data,{'hidden tab sentinel'}) && strcmp(ui.playback.Running,'off'));
-selectTab(ui,'Evaluate & Export'); assert(isequaln(rows,ui.episodesTable.Data));
+assert(isequal(ui.evaluationTable.Data,{'hidden tab sentinel'}) && strcmp(ui.playback.Running,'off'));
+selectTab(ui,'Evaluate & Export'); assert(isequaln(rows,ui.evaluationTable.Data));
+assert(isequal(string(ui.exportFormat.Items),["CSV","JSON","MAT"]) && strcmp(ui.exportButton.Enable,'on'));
 selectTab(ui,'Train');
-assert(numel(ui.graphControls)==7 && ancestor(ui.rawTables,'uitab')~=ui.tabs.SelectedTab);
-for button = ui.graphControls, button.ButtonPushedFcn(button,[]); end
+assert(numel(ui.graphControls)==7);
+for button = ui.graphControls
+    button.ButtonPushedFcn(button,[]);
+    bullets = splitlines(string(ui.highlights.Text)); bullets = bullets(strlength(bullets)>0);
+    assert(numel(bullets)<=3 && all(startsWith(bullets,"•")),'Graph highlights must be at most three bullets.');
+end
 ui.graphControls(1).ButtonPushedFcn(ui.graphControls(1),[]);
 checkTrainData();
 selectTab(ui,'Compare & Tune');
-assert(numel(ui.testMetrics.ColumnName)==3 && strcmp(ui.exportButton.Enable,'on'));
-assert(isequal(string(ui.exportFormat.Items),["CSV","JSON","MAT"]));
+assert(numel(ui.testMetrics.ColumnName)==3 && isscalar(findall(app,'Type','uitabgroup')));
 checkSavedEvidence();
-selectTab(ui,'Diagnose');
-assert(any(contains(string(ui.diagnosticText.Value),'Metric to check:')));
-assert(any(contains(string(ui.diagnosticEvidence.Value),'Last 20 training attempts')));
-assert(isempty(findobj(app,'Title','Continue / Investigate / Stop')));
-ui.diagnosticReplayButton.ButtonPushedFcn(ui.diagnosticReplayButton,[]);
-assert(strcmp(ui.tabs.SelectedTab.Title,'Observe'));
-selectTab(ui,'Observe'); ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
-assert(strcmp(ui.scrub.Enable,'on'),'%s',ui.footer.Text);
+assert(isempty(findobj(ui.tabs,'Title','Diagnose')) && numel(ui.tabs.Children)==5);
+selectTab(ui,'Observe'); assert(strcmp(ui.replayButton.Text,'Load saved trace'));
+ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
+assert(strcmp(ui.scrub.Enable,'on') && strcmp(ui.playButton.Enable,'on'),'%s',ui.footer.Text);
+assert(strcmp(ui.replayButton.Text,'Loaded') && strcmp(ui.replayButton.Enable,'off'));
 assert(ui.orbitDegreesPerPixel==0.6 && ~isfield(ui,'frameText'));
 assert(isempty(findobj(app,'Title','Recorded frame details')) && isempty(findobj(app,'Title','About checkpoints (choose in header)')));
-assert(contains(string(ui.observationNote.Text),'exploration'));
 record = jsondecode(fileread(file)); model = pandaModel(record.configuration);
 visual = pandaVisualModel(model); assert(isequal(visual.BodyNames,model.tree.BodyNames));
 % Official Franka meshes (.dae from assets/franka_description), not loadrobot's stock .stl.

@@ -34,14 +34,18 @@ assert(~isempty(short)); td3_replay_selfcheck(fullfile(root,'output',id),index.E
 beforeFigures = numel(findall(groot,'Type','figure')); beforeTimers = numel(timerfindall);
 app = td3_workstation(root); cleanup = onCleanup(@() closeIfValid(app)); ui = app.UserData;
 ui.runChoice.Value = id; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
-assert(strcmp(ui.status.Text,'[i] stopped') && strcmp(ui.stopButton.Enable,'off'));
+assert(strcmp(ui.status.Text,'Stopped') && strcmp(ui.stopButton.Enable,'off'));
 assert(strcmp(ui.checkpointChoice.Value,'ckpt-0200360'));
-assert(any(contains(string(ui.configText.Value),'joint-limit barrier 0.5 within 0.3 rad')));
 selectTab(ui,'Train');
+assert(any(contains(string(ui.metrics.Data(:,2)),'joint-limit barrier 0.5 within 0.3 rad')));
 selectTab(ui,'Evaluate & Export');
-assert(istable(ui.episodesTable.Data) && height(ui.episodesTable.Data)==1436);
-selectTab(ui,'Evaluate & Export');
-assert(height(ui.caseTable.Data)==10);
+tests = ui.evaluationTable.Data; row = find(contains(tests.Test,'13 Dec 00:08'),1); assert(~isempty(row));
+assert(isequal(tests.Properties.VariableNames,{'Test','Status','Checkpoint','Successes','Waypoints','Median final error (m)'}));
+assert(tests.Successes(row)=="10 / 10");
+ui.evaluationTable.CellSelectionCallback(ui.evaluationTable,struct('Indices',[row 1]));
+assert(strcmp(ui.openCasesButton.Enable,'on') && endsWith(ui.casesFile(),fullfile(evalId,'episodes.csv')));
+assert(height(readtable(ui.casesFile(),TextType="string"))==height(cases));
+selectTab(ui,'Train');
 % Verify the actual plotted points, not just the adapter's episode table.
 axesList = findall(app,'Type','axes'); foundCurve = false;
 for ax = axesList'
@@ -65,10 +69,11 @@ for k = 1:height(cases)
     assert(any(arrayfun(@(label) contains(string(label.String),'W4 done'),labels)));
     fprintf('RUN5_CASE_REPLAY_PASS %s\n',cases.CaseId(k));
 end
-resume = findobj(app,'Text','Prepare checkpoint continuation'); assert(strcmp(resume.Enable,'on'));
-resume.ButtonPushedFcn(resume,[]); % Draft only; deliberately do not press Start or preflight.
-assert(any(contains(string(ui.configText.Value),'ckpt-0200360')));
-assert(contains(string(ui.footer.Text),'Checkpoint settings loaded for the next run'));
+% Play actually plays: the loaded trace advances on its own, then Pause stops it.
+ui.playButton.ButtonPushedFcn(ui.playButton,[]); pause(1.2);
+assert(strcmp(ui.playback.Running,'on') && ui.scrub.Value>0,'Play must advance the loaded trace.');
+ui.playButton.ButtonPushedFcn(ui.playButton,[]); assert(strcmp(ui.playback.Running,'off'));
+assert(isempty(findobj(app,'Text','Prepare checkpoint continuation')) && isempty(findobj(app,'Text','Check settings')));
 clear cleanup;
 assert(numel(findall(groot,'Type','figure'))==beforeFigures && numel(timerfindall)==beforeTimers);
 fprintf('RUN5_APPCHECK_PASS figures=%d timers=%d (saved data only)\n',beforeFigures,beforeTimers);

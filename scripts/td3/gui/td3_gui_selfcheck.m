@@ -103,35 +103,27 @@ if openWindow
     f = td3_workstation(root,"off"); cleanup = onCleanup(@() closeIfValid(f));
     ui = f.UserData;
     ui.showTests.Value = true; ui.showTests.ValueChangedFcn(ui.showTests,[]);
-    assert(numel(ui.tabs.Children) == 6);
-    assert(strcmp(ui.level.Value,'Basic'));
-    countBasic = size(ui.settings.Data,1);
-    ui.level.Value = 'Advanced'; ui.level.ValueChangedFcn(ui.level,[]);
-    assert(size(ui.settings.Data,1) > countBasic);
-    ui.search.Value = 'dwell'; ui.search.ValueChangedFcn(ui.search,[]);
-    assert(numel(ui.symptoms.Items) < 10 && strcmp(ui.symptoms.Enable,'on'));
-    ui.search.Value = 'no-such-symptom-xyz'; ui.search.ValueChangedFcn(ui.search,[]);
-    assert(strcmp(ui.symptoms.Enable,'off'));
-    ui.search.Value = ''; ui.search.ValueChangedFcn(ui.search,[]);
-    assert(numel(ui.symptoms.Items) == 10);
+    % Basic app: five tabs, no Diagnose, no detail level, every setting listed, one text area (setting help).
+    assert(numel(ui.tabs.Children) == 5 && isempty(findobj(ui.tabs,'Title','Diagnose')));
+    assert(~isfield(ui,'level') && size(ui.settings.Data,1)==numel(cards.settings));
+    assert(isscalar(findall(f,'Type','uitextarea')),'No code or JSON boxes in the app.');
+    assert(isempty(findobj(f,'Text','Check settings')) && isempty(findobj(f,'Text','Prepare checkpoint continuation')));
     ui.presetChoice.Value = 'baseline-defaults'; ui.loadPreset();
     assert(any(strcmp(ui.settings.Data(:,2),'baseline-defaults')));
     if variantRun~=""
         ui.runChoice.Value = char(variantRun); ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
-        assert(any(contains(string(ui.variantNote.Text),'Run variant: input scale')));
-        assert(any(contains(string(ui.trainMessage.Text),'Variant: input scale')));
         noiseRow = find(strcmp(ui.settings.Data(:,1),'Exploration noise scale'),1);
         assert(contains(string(ui.settings.Data{noiseRow,4}),'rad / agent x 0.01 rad'));
         selectTab(ui,'Train');
+        assert(any(contains(string(ui.metrics.Data(:,2)),'input scale')),'Train shows the run variant.');
+        assert(numel(splitlines(string(ui.highlights.Text)))<=3 && startsWith(string(ui.highlights.Text),"•"));
         selectTab(ui,'Evaluate & Export');
-        if istable(ui.episodesTable.Data)
-            assert(ismember('StartWaypoint',ui.episodesTable.Data.Properties.VariableNames));
-        else
-            assert(contains(string(ui.episodesTable.Data{1}),'No recorded episodes yet'));
-        end
-        selectTab(ui,'Evaluate & Export');
-        assert(any(contains(string(ui.benchmarkText.Value),'ckpt-0160083')));
-        assert(~startsWith(string(ui.status.Text),'[!] Reload failed'));
+        assert(~strcmp(string(ui.status.Text),'Reload failed'));
+    end
+    for tab = ["Configure","Train","Observe","Compare & Tune","Evaluate & Export"]
+        selectTab(ui,tab); labels = findall(f,'Type','uilabel');
+        assert(~any(arrayfun(@(label) any(contains(string(label.Text),["[i]","[!]"])),labels)), ...
+            '%s: no bracket status markers.',tab);
     end
     % Read-only real-data integration. No Start/Stop/preflight callbacks are invoked.
     for k = 1:numel(snapshot.runs)
@@ -144,6 +136,16 @@ if openWindow
         ui.replayButton.ButtonPushedFcn(ui.replayButton,[]);
         assert(strcmp(ui.scrub.Enable,'on'),'%s: %s',string(snapshot.runs(k).id),strjoin(string(ui.footer.Text),' '));
         assert(numel(findall(groot,'Type','figure'))==countFigures);
+        % One press loads: the button then reads Loaded and stays off until another trace is chosen.
+        assert(strcmp(ui.replayButton.Text,'Loaded') && strcmp(ui.replayButton.Enable,'off'));
+        assert(strcmp(ui.playButton.Enable,'on'));
+        loaded = ui.replayChoice.Value; other = setdiff(ui.replayChoice.ItemsData,loaded);
+        if ~isempty(other)
+            ui.replayChoice.Value = other(1); ui.replayChoice.ValueChangedFcn(ui.replayChoice,[]);
+            assert(strcmp(ui.replayButton.Text,'Load saved trace') && strcmp(ui.replayButton.Enable,'on'));
+            ui.replayChoice.Value = loaded; ui.replayChoice.ValueChangedFcn(ui.replayChoice,[]);
+            assert(strcmp(ui.replayButton.Text,'Loaded') && strcmp(ui.replayButton.Enable,'off'));
+        end
         ui.scrub.Value = min(2,ui.scrub.Limits(2)); ui.scrub.ValueChangedFcn(ui.scrub,[]);
         ui.runChoice.Value = ''; ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
         assert(strcmp(ui.scrub.Enable,'off'));
