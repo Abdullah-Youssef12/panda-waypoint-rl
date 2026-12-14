@@ -3,8 +3,10 @@ function api = td3WaypointsTab(tab,root,selection,say)
 % selection() returns [runId,checkpointId] from the header; say(message,problem) writes the footer.
 cfg = projectConfig; lo = cfg.workspaceMin(:); hi = cfg.workspaceMax(:);
 points = zeros(3,0); arm = []; result = []; playing = false; % playing: edits and redraws wait
+frame = 1; pos = 1; paused = false; trail = []; playedBy = strings(1,2); % playback cursor, shared with the controls
+startTcp = pandaPose(pandaModel(cfg),cfg.startCenter); longestLeg = max(cfg.segmentRange(:)); % training legs are at most this long
 g = uigridlayout(tab,[1 2]); g.ColumnWidth = {440,'1x'};
-left = uigridlayout(g,[5 1]); left.RowHeight = {'1x',34,150,40,64}; left.Padding = 0;
+left = uigridlayout(g,[7 1]); left.RowHeight = {'1x',34,150,40,34,26,64}; left.Padding = 0;
 top = uiaxes(left,'Tag','td3-waypoints-top');
 heightRow = uigridlayout(left,[1 3]); heightRow.ColumnWidth = {110,'1x',70}; heightRow.Padding = 0;
 uilabel(heightRow,'Text','Height Z (m)','FontWeight','bold');
@@ -19,17 +21,27 @@ uibutton(buttons,'Text','Undo last','ButtonPushedFcn',@(s,e) setPoints(points(:,
 uibutton(buttons,'Text','Clear','ButtonPushedFcn',@(s,e) setPoints(zeros(3,0)));
 runButton = uibutton(buttons,'Text','Run the agent','FontWeight','bold','ButtonPushedFcn',@runAgent, ...
     'Tooltip','The selected run''s trained agent drives the arm from the start pose. No IK, no planner, no learning.');
+playRow = uigridlayout(left,[1 4]); playRow.ColumnWidth = {120,'1x','1x',90}; playRow.Padding = 0;
+speedChoice = uidropdown(playRow,'Items',{'0.25x speed','0.5x speed','1x real time','2x speed'},'ItemsData',[0.25 0.5 1 2],'Value',0.5, ...
+    'Tooltip','Playback speed; can change while the arm is moving.');
+playButton = uibutton(playRow,'Text','Pause','ButtonPushedFcn',@(s,e) togglePlay(),'Enable','off');
+uibutton(playRow,'Text','Restart','ButtonPushedFcn',@(s,e) restart(),'Enable','off','Tag','td3-waypoints-restart');
+clockLabel = uilabel(playRow,'Text','','HorizontalAlignment','right');
+scrub = uislider(left,'Limits',[0 1],'Value',0,'MajorTicks',[],'MinorTicks',[],'Enable','off', ...
+    'Tooltip','Drag to look at any moment of the route.','ValueChangingFcn',@(s,e) seek(e.Value));
 outcome = uilabel(left,'Text','Click inside the box to place up to 12 waypoints, then Run the agent.', ...
     'WordWrap','on','FontSize',13,'VerticalAlignment','top');
 armPanel = uipanel(g,'Title','The agent driving the arm','BackgroundColor',[1 1 1]); % show() leaves grid sizing
 ax = uiaxes(armPanel,'Tag','td3-waypoints-3d','Units','normalized','OuterPosition',[0 0 1 1]);
 drawTop();
 api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPoints,'result',@currentResult, ...
-    'outcome',outcome,'top',top,'axes',ax,'table',pointTable,'height',heightSlider);
+    'outcome',outcome,'top',top,'axes',ax,'table',pointTable,'height',heightSlider, ...
+    'speed',speedChoice,'toggle',@togglePlay,'restart',@restart,'seek',@seek,'frame',@currentFrame);
 
     % Nested getters read the live values; an anonymous @() points would freeze the empty start list.
     function p = currentPoints(), p = points; end
     function r = currentResult(), r = result; end
+    function f = currentFrame(), f = frame; end
 
     function drawTop()
         cla(top); hold(top,'on');
@@ -71,7 +83,13 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         points = next; result = [];
         pointTable.Data = [(1:size(points,2)).' round(points.',3)];
         outcome.Text = "Placed "+size(points,2)+" of up to 12 waypoints. Run the agent to see if it can reach them in order.";
+        legs = vecnorm(diff([startTcp points],1,2)); far = find(legs>longestLeg);
+        if ~isempty(far) % honest warning: the agent never trained on jumps this long
+            outcome.Text = outcome.Text+sprintf(" The leg to point %s is longer than any leg in training (%.0f mm at most), so the agent may fail there.", ...
+                strjoin(string(far),", "),1000*longestLeg);
+        end
         drawTop(); if ~isempty(arm), drawArm(cfg.startCenter); end
+        syncControls();
     end
     function render()
         % Meshes load on the first visit, not at app start.
@@ -103,35 +121,76 @@ api = struct('render',@render,'place',@place,'run',@runAgent,'points',@currentPo
         [run,checkpoint] = selection();
         if run=="", say("Choose a run at the top first.",true); return; end
         if playing, return; end
-        playing = true; runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; drawnow;
+        playing = true; paused = false; runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; drawnow;
         restore = onCleanup(@() finishPlayback());
         try
             play = td3DataAdapter("playground",root,run,checkpoint,points); % this playback's own copy
         catch err
             result = []; say(err.message,true); return;
         end
-        result = play;
+        result = play; playedBy = [run checkpoint]; frame = 1;
         drawTop(); drawArm(cfg.startCenter);
         trail = plot3(ax,play.position(1,1),play.position(2,1),play.position(3,1),'Color',[0.10 0.43 0.76],'LineWidth',1.8);
-        clock = tic; k = 1; n = size(play.q,2);
-        while k<n && isgraphics(trail) % real-time pace, skipping frames the renderer cannot keep up with
-            [nowRun,nowCheckpoint] = selection();
-            if nowRun~=run || nowCheckpoint~=checkpoint % another agent chosen: stop, never show one agent under another's name
-                result = []; drawTop();
-                outcome.Text = "Stopped: the run or checkpoint changed while the agent was driving. Press Run the agent to try the new one.";
+        scrub.Limits = [0 max(play.dt,(size(play.q,2)-1)*play.dt)];
+        animate();
+    end
+    function animate()
+        % Plays from the current frame at the chosen speed; Pause, a slider drag or a selector change ends the loop.
+        playing = true; runButton.Enable = 'off'; runButton.Text = 'Agent driving...'; syncControls();
+        restore = onCleanup(@() finishPlayback());
+        n = size(result.q,2); if frame>=n, frame = 1; end
+        pos = frame; last = tic; showFrame();
+        while frame<n && isgraphics(trail)
+            if ~sameAgent(), return; end
+            if paused
+                outcome.Text = sprintf("Paused at %.1f of %.1f s. Play, Restart, or drag the slider to look at any moment.", ...
+                    (frame-1)*result.dt,(n-1)*result.dt);
                 return;
             end
-            k = min(n,max(k+1,1+floor(toc(clock)/play.dt)));
-            show(arm.visual,[play.q(:,k);arm.model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
-            set(trail,'XData',play.position(1,1:k),'YData',play.position(2,1:k),'ZData',play.position(3,1:k));
-            drawnow limitrate;
+            pos = pos+toc(last)*speedChoice.Value/result.dt; last = tic; % playback clock, skipping frames the renderer cannot keep up with
+            if min(n,floor(pos))>frame, frame = min(n,floor(pos)); showFrame(); drawnow limitrate; else, pause(0.005); end
         end
-        if ~isgraphics(outcome), return; end % window closed mid-playback
-        outcome.Text = td3WaypointsVerdict(play,run);
+        if ~isgraphics(outcome) || isempty(result), return; end % window closed mid-playback
+        outcome.Text = td3WaypointsVerdict(result,playedBy(1));
         say("Only the trained agent moved the arm: greedy actions, no learning, every step through the same safety check as training.",false);
+    end
+    function ok = sameAgent()
+        % Never show one agent's playback under another's name: a run or checkpoint change ends it for good.
+        [nowRun,nowCheckpoint] = selection(); ok = nowRun==playedBy(1) && nowCheckpoint==playedBy(2);
+        if ok, return; end
+        result = []; drawTop(); syncControls();
+        outcome.Text = "Stopped: the run or checkpoint changed. Press Run the agent to try the new one.";
+    end
+    function showFrame()
+        show(arm.visual,[result.q(:,frame);arm.model.gripper],Parent=ax,Frames="off",PreservePlot=false,FastUpdate=true);
+        set(trail,'XData',result.position(1,1:frame),'YData',result.position(2,1:frame),'ZData',result.position(3,1:frame));
+        t = (frame-1)*result.dt; scrub.Value = min(t,scrub.Limits(2));
+        clockLabel.Text = sprintf('%.1f / %.1f s',t,(size(result.q,2)-1)*result.dt);
+    end
+    function togglePlay()
+        if playing, paused = true; return; end
+        if isempty(result) || ~isgraphics(trail) || ~sameAgent(), return; end
+        paused = false; animate();
+    end
+    function restart()
+        if isempty(result) || ~isgraphics(trail) || ~sameAgent(), return; end
+        frame = 1; pos = 1;
+        if playing, showFrame(); else, paused = false; animate(); end
+    end
+    function seek(t)
+        if isempty(result) || ~isgraphics(trail) || ~sameAgent(), return; end
+        paused = true; frame = min(size(result.q,2),1+round(t/result.dt)); pos = frame; showFrame();
+    end
+    function syncControls()
+        if ~isvalid(playButton), return; end
+        ready = ~isempty(result) && ~isempty(trail) && isgraphics(trail); state = {'off','on'};
+        set([playButton findobj(playRow,'Tag','td3-waypoints-restart') scrub],'Enable',state{1+ready});
+        playButton.Text = 'Play'; if playing, playButton.Text = 'Pause'; end
+        if ~ready, clockLabel.Text = ''; end
     end
     function finishPlayback()
         playing = false;
         if isvalid(runButton), set(runButton,'Enable','on','Text','Run the agent'); end
+        syncControls();
     end
 end

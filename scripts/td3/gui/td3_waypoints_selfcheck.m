@@ -25,9 +25,11 @@ assert(any(strcmp({ui.tabs.Children.Title},'Waypoints')));
 w.place([0.10 0.00]); assert(isempty(w.points()) && contains(ui.footer.Text,'outside'));
 pts = [0.45 0.15; 0.55 -0.10; 0.40 -0.20; 0.60 0.20; 0.50 0.00; 0.35 0.10];
 for k = 1:6, w.place(pts(k,:)); end
+disp(w.outcome.Text)
 runId = "td3-dev-20261213-035345-755"; % 300k finish run (10/10 development test)
 ui.runChoice.Value = char(runId); ui.runChoice.ValueChangedFcn(ui.runChoice,[]);
 ui.tabs.SelectedTab = findobj(ui.tabs,'Title','Waypoints'); ui.tabs.SelectionChangedFcn(ui.tabs,[]);
+w.speed.Value = 2; % check at 2x to keep the selfcheck short
 % Mid-playback, a click, a table edit and a tab redraw must wait (a timer fires inside playback drawnow).
 before = w.points();
 probe = timer(StartDelay=1,UserData=strings(0,1),TimerFcn=@(t,~) set(t,"UserData",midPlayback(w,ui)));
@@ -39,6 +41,13 @@ assert(~isempty(r) && r.placed==6 && r.groups==2 && r.reached>=0 && r.reached<=6
 assert(contains(w.outcome.Text,"Reached "+r.reached+" of 6"));
 assert(~isempty(findall(w.axes,'Type','light')),'Waypoints arm must be lit.');
 fprintf('WAYPOINTS reached %d of 6 in %d steps (%s), final %.1f mm\n',r.reached,r.steps,r.reason,1000*r.finalErrorM);
+% Playback controls: Pause holds the cursor mid-route, the slider moves it, Play finishes the route.
+pauser = timer(StartDelay=1,TimerFcn=@(~,~) w.toggle());
+start(pauser); w.run(); delete(pauser);
+n = size(w.result().q,2);
+assert(w.frame()<n && startsWith(w.outcome.Text,"Paused at"),"td3:waypoints","Pause did not hold playback.");
+w.seek(0); assert(w.frame()==1);
+w.toggle(); assert(w.frame()==n && startsWith(w.outcome.Text,runId+": "),"td3:waypoints","Play did not finish the route (frame %d of %d): %s",w.frame(),n,w.outcome.Text);
 % Changing the run or checkpoint mid-playback stops it: no agent animates under another's name.
 for picker = [ui.checkpointChoice ui.runChoice]
     first = string(picker.Value); others = setdiff(string(picker.ItemsData),first);
@@ -47,6 +56,17 @@ for picker = [ui.checkpointChoice ui.runChoice]
     start(switcher); w.run(); delete(switcher);
     assert(isempty(w.result()) && startsWith(w.outcome.Text,"Stopped: the run or checkpoint changed"),"td3:waypoints","Playback kept going after a selector changed.");
     picker.Value = char(first);
+end
+% A change while paused also ends playback: the slider, Restart and Play never show the old agent.
+for act = {@() w.seek(0.5), @() w.restart(), @() w.toggle()}
+    pauser = timer(StartDelay=1,TimerFcn=@(~,~) w.toggle());
+    start(pauser); w.run(); delete(pauser);
+    assert(startsWith(w.outcome.Text,"Paused at"),"td3:waypoints","Pause did not hold playback.");
+    first = string(ui.checkpointChoice.Value); others = setdiff(string(ui.checkpointChoice.ItemsData),first);
+    ui.checkpointChoice.Value = char(others(1));
+    act{1}();
+    assert(isempty(w.result()) && startsWith(w.outcome.Text,"Stopped: the run or checkpoint changed"),"td3:waypoints","Paused playback survived a selector change.");
+    ui.checkpointChoice.Value = char(first);
 end
 for k = 1:7, w.place([0.40+0.02*k -0.25+0.05*k]); end
 assert(size(w.points(),2)==12 && contains(ui.footer.Text,'12 waypoints at most'));
