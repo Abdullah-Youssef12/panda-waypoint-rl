@@ -55,7 +55,7 @@ SAC, TD3 and the IK baseline ran once on the same 30 unseen routes, with frozen 
 | Squared action change (rad²) | 0.0023 | 0.0240 | 0.0038 |
 | Joint-limit or collision endings | 0 | 0 | 0 |
 
-This is one training run per agent, in simulation. See [the protocol and all results](docs/progress/progress-4-protocol.md) and [the saved evidence](docs/progress/evidence/progress4/README.md). The final test used MATLAB R2024b Update 5.
+This is one training run per agent, in simulation. See [the Progress 4 report](docs/progress/Progress-4-Report.pdf) ([Word version](docs/progress/Progress-4-Report.docx)), [the protocol and all results](docs/progress/progress-4-protocol.md) and [the saved evidence](docs/progress/evidence/progress4/README.md). The final test used MATLAB R2024b Update 5.
 
 ## Try the trained agents in the app
 
