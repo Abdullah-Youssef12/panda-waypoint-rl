@@ -1,0 +1,203 @@
+{
+  "method": "sac",
+  "mode": "main",
+  "configuration": {
+    "approved": false,
+    "dt": 0.05,
+    "positionTolerance": 0.02,
+    "holdSeconds": 0.5,
+    "holdSteps": 10,
+    "maxSteps": 400,
+    "clockFloor": 0.75,
+    "maxIncrement": [
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01,
+      0.01
+    ],
+    "startCenter": [
+      0,
+      -0.785,
+      0,
+      -2.356,
+      0,
+      1.571,
+      0.785
+    ],
+    "startSpread": [
+      0.12,
+      0.1,
+      0.1,
+      0.12,
+      0.1,
+      0.1,
+      0.1
+    ],
+    "gripper": [
+      0.04,
+      0.04
+    ],
+    "toolFrame": "panda_hand_tcp",
+    "toolOffset": 0.1034,
+    "workspaceMin": [
+      0.3,
+      -0.3,
+      0.15
+    ],
+    "workspaceMax": [
+      0.65,
+      0.3,
+      0.6
+    ],
+    "segmentRange": [
+      [
+        0.045,
+        0.105
+      ],
+      [
+        0.045,
+        0.105
+      ],
+      [
+        0.06,
+        0.165
+      ]
+    ],
+    "routeSpread": [
+      0.28,
+      0.18,
+      0.22,
+      0.18,
+      0.2,
+      0.16,
+      0.18
+    ],
+    "trainSeeds": [
+      31,
+      32,
+      33
+    ],
+    "validationSeed": 101,
+    "baselineSeed": 102,
+    "tuningSeed": 201,
+    "evaluationSeed": 301,
+    "agentSeed": 401,
+    "pilotAgentSeed": 451,
+    "pilotSeed": 1031,
+    "budget": 300000,
+    "stageShares": [
+      0.2,
+      0.3,
+      0.5
+    ],
+    "hiddenUnits": 128,
+    "reward": {
+      "progressPerMetre": 50,
+      "hold": 0.05,
+      "waypoint": 10,
+      "success": 8,
+      "actionChange": 0.01,
+      "stepCost": 0.01,
+      "failure": 12,
+      "timeout": 4,
+      "limit": 0.5,
+      "limitMargin": 0.3
+    },
+    "curriculumLegs": [
+      [
+        0.022,
+        0.032
+      ],
+      [
+        0.032,
+        0.075
+      ],
+      [
+        0.06,
+        0.165
+      ]
+    ],
+    "startShares": [
+      [
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0.6,
+        0,
+        0.2,
+        0.2
+      ]
+    ],
+    "elapsedPerSkipped": 80,
+    "bankSizes": [
+      1000,
+      500,
+      500
+    ],
+    "learner": {
+      "learnRate": 0.0003,
+      "discount": 0.99,
+      "targetSmooth": 0.005,
+      "miniBatch": 64,
+      "warmStart": 2000,
+      "buffer": 300000,
+      "learnEvery": 4,
+      "batchesPerLearn": 4,
+      "xyzScale": 0.1
+    },
+    "sac": {
+      "entropy": "fixed",
+      "entropyWeight": 0.04,
+      "targetEntropy": -7
+    },
+    "td3": {
+      "noise": 0.3,
+      "noiseMin": 0.1,
+      "noiseDecay": 1E-5,
+      "targetNoise": 0.2,
+      "targetNoiseLimit": 0.5,
+      "policyDelay": 2
+    },
+    "checkpointEvery": 10000,
+    "selectionFrom": 250000,
+    "workspaceSamples": 20000,
+    "workspaceSeed": 464128
+  },
+  "stageSteps": [
+    60000,
+    90000,
+    150000
+  ],
+  "stageSeeds": [
+    31,
+    32,
+    33
+  ],
+  "agentSeed": 401,
+  "bankSizes": [
+    1000,
+    500,
+    500
+  ],
+  "trainingSeconds": 10274.6423096,
+  "budgetCutoffsStoredAsTerminal": 3,
+  "matlab": "24.2.0.2863752 (R2024b) Update 5",
+  "computer": "PCWIN64",
+  "threads": 3,
+  "processor": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+  "commit": "f7e0d6db8480f9a8bccd3e2e10f8476351a42370",
+  "workingTreeChanges": "M README.md\n M config/projectConfig.m\n M scripts/running/evaluate.m\n M scripts/training/train_agent.m\n M src/agents/frozenController.m\n M src/agents/makeSAC.m\n M src/agents/makeTD3.m\n M src/controllers/makeIKController.m\n M src/env/makeWaypointEnv.m\n M src/env/taskObservation.m\n M src/env/taskReset.m\n M src/env/taskStep.m\n M src/evaluation/evaluateCases.m\n M src/evaluation/rolloutCase.m\n M src/evaluation/sampleCases.m\n M src/evidence/sharedSourceFingerprint.m\n M tests/checkAgentInterfaces.m\n M tests/checkTransactions.m\n?? docs/progress/progress-4-protocol.md\n?? scripts/running/compare_controllers.m\n?? scripts/running/freeze_controllers.m\n?? scripts/training/score_policies.m\n?? src/agents/observationScaling.m\n?? src/agents/shapeNetwork.m\n?? src/agents/sharedAgentOptions.m\n?? src/env/limitPenalty.m\n?? src/env/startAtWaypoint.m\n?? src/evaluation/cachedBank.m\n?? src/evaluation/curriculumBank.m\n?? src/evaluation/loadFrozen.m\n?? src/evaluation/validSegment.m\n?? src/evidence/fileHash.m\n?? tests/checkProgress4.m",
+  "sharedSource": "60df3e22ef0191d415bab203394bb32ed19988c508581377421722276d41a89a"
+}

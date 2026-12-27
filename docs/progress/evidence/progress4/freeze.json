@@ -1,0 +1,11 @@
+{
+  "created": "27-Dec-2026 16:35:23",
+  "sac": "a1c3cd210c630e9562c9d2c76502d7585f761393ad92c4440b2b98f2c2cb1f39",
+  "td3": "1ea5885a77314d71f3c23814c7fe71935b2ee1be6ff4f3d4e68eaa387da7e8f9",
+  "ik": "9826bacf0f5f6ea2ac941782d8bf3da7095671fe6337fa0aa0905fa8dd327484",
+  "source": "60df3e22ef0191d415bab203394bb32ed19988c508581377421722276d41a89a",
+  "sacFile": "output/sac-main-401-20261227-132103-800/policies/policy-280097.mat",
+  "td3File": "output/td3-main-401-20261227-132103-808/policies/policy-300000.mat",
+  "sacStep": 280097,
+  "td3Step": 300000
+}
