@@ -59,14 +59,3 @@ if stage==1
     cases = repmat(cases,countRequested,1);
 end
 end
-
-function valid = validSegment(model,cfg,first,last)
-steps = max(1,ceil(max(abs(last-first)./cfg.maxIncrement)));
-valid = true;
-for k = 1:steps
-    if pandaSafety(model,first + (last-first)*k/steps) ~= ""
-        valid = false;
-        return
-    end
-end
-end

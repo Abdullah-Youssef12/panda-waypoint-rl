@@ -1,13 +1,13 @@
-function controller = frozenController(agent)
-% Use a trained policy without exploration during a comparison.
-
-%% Evaluate without exploration
-% Greedy evaluation keeps training exploration out of the controller comparison.
-policy = getGreedyPolicy(agent);
-controller = @(obs,~) action(policy,obs);
+function controller = frozenController(source,cfg)
+% Use a trained policy without exploration. SOURCE is an agent or a saved greedy policy.
+% The policy acts in [-1,1]; multiply once by the joint limit to get radians.
+if isa(source,"rl.agent.AbstractAgent")
+    source = getGreedyPolicy(source);
+end
+controller = @(obs,~) cfg.maxIncrement.*unitAction(source,obs);
 end
 
-function delta = action(policy,obs)
+function value = unitAction(policy,obs)
 value = getAction(policy,{obs});
-delta = value{1};
+value = double(value{1});
 end

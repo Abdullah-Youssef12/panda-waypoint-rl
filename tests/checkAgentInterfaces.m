@@ -10,7 +10,7 @@ c = struct("id","interface-fixture","q0",cfg.startCenter, ...
 env = makeWaypointEnv(model,cfg,@()c);
 assert(isequal(getObservationInfo(env).Dimension,[20 1]));
 assert(isequal(getActionInfo(env).Dimension,[7 1]));
-sac = makeSAC(env,cfg); td3 = makeTD3(env,cfg);
+sac = makeSAC(env,cfg,model); td3 = makeTD3(env,cfg,model);
 folder = makeRunFolder("agent-interfaces");
 agents = {sac,td3}; names = ["SAC","TD3"];
 networks = struct;
@@ -27,13 +27,13 @@ for j = 1:2
         for layer = net.Layers'
             if isa(layer,"nnet.cnn.layer.FullyConnectedLayer")
                 widths(end+1) = layer.OutputSize; %#ok<AGROW>
-            elseif isa(layer,"nnet.cnn.layer.ReLULayer")
+            elseif isa(layer,"nnet.cnn.layer.LeakyReLULayer")
                 reluCount = reluCount+1;
             end
         end
         disp(names(j)); disp(widths); disp(reluCount);
         assert(numel(widths)>=3 && all(widths(1:2)==cfg.hiddenUnits) && reluCount==2, ...
-            "Expected two 128-unit ReLU hidden layers")
+            "Expected two 128-unit leaky ReLU hidden layers")
         networks.(names(j)+string(k)) = struct("fullyConnectedWidths",widths,"reluCount",reluCount);
     end
     action = getAction(actor,{zeros(20,1)});

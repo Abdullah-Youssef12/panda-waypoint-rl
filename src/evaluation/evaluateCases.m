@@ -16,7 +16,7 @@ end
 results = vertcat(rows{:});
 metrics = ["Success","Waypoints","Return","FinalErrorM","MeanErrorM","MaxErrorM", ...
     "JointLimit","Collision","MeanIncrementRad","MaxIncrementRad", ...
-    "SquaredActionChangeRad2","SimulatedSeconds","WallSeconds"];
+    "SquaredActionChangeRad2","SimulatedSeconds","WallSeconds","DecisionMs"];
 tally = cell(numel(names),1);
 for j = 1:numel(names)
     subset = results(results.Controller==names(j),:);

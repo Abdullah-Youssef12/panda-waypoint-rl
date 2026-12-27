@@ -1,58 +1,64 @@
-function folder = evaluate(mode,sacPath,td3Path)
-% Compare frozen controllers on tuning or final cases, or check the IK baseline.
+function folder = evaluate(mode,sacPolicy,td3Policy)
+% Compare frozen SAC, TD3 and IK on the same routes.
+% tuning: 10 routes, seed 201. ik: IK alone on tuning routes. final: 30 sealed routes, seed 301.
 arguments
-    mode (1,1) string {mustBeMember(mode,["tuning","final","ik-smoke"])}
-    sacPath (1,1) string = ""
-    td3Path (1,1) string = ""
+    mode (1,1) string {mustBeMember(mode,["tuning","ik","final"])}
+    sacPolicy (1,1) string = ""
+    td3Policy (1,1) string = ""
 end
 
-%% 1. Load a development or assessed setup
-if mode=="ik-smoke"
-    cfg = projectConfig;
-else
-    sac = load(sacPath,"agent","metadata");
-    cfg = sac.metadata.configuration;
-end
+%% 1. Load the frozen controllers
+cfg = projectConfig;
 model = pandaModel(cfg);
-folder = makeRunFolder(mode);
-
-%% 2. Choose shared cases and frozen controllers
-switch mode
-    case "tuning"
-        cases = sampleCases(model,cfg,cfg.tuningSeed,10,3);
-        controllers = {frozenController(sac.agent)};
-        names = "SAC";
-    case "final"
-        td3 = load(td3Path,"agent","metadata");
-        assert(cfg.approved && sac.metadata.mode=="assessed" && td3.metadata.mode=="assessed", ...
-            "Final evaluation requires two assessed checkpoints")
-        assert(sac.metadata.method=="sac" && td3.metadata.method=="td3" ...
-            && isequal(cfg,td3.metadata.configuration) ...
-            && isequal(sac.metadata.stageSteps,td3.metadata.stageSteps), ...
-            "The two checkpoints must use the same approved setup and step budget")
-        % Reusing a seed is not enough if the shared environment changed after training.
-        currentSource = sharedSourceFingerprint;
-        assert(currentSource==sac.metadata.sharedSource && currentSource==td3.metadata.sharedSource, ...
-            "Training and final evaluation must use matching shared environment code")
-        cases = sampleCases(model,cfg,cfg.evaluationSeed,30,3);
-        controllers = {frozenController(sac.agent),frozenController(td3.agent),makeIKController(model)};
-        names = ["SAC","TD3","IK"];
-    case "ik-smoke"
-        cases = sampleCases(model,cfg,cfg.tuningSeed,3,3);
-        controllers = {makeIKController(model)};
-        names = "IK";
+[ik,ikReport] = makeIKController(model);
+controllers = {ik};
+names = "IK";
+info = {};
+if mode~="ik"
+    [sac,info{1}] = loadFrozen(sacPolicy,cfg);
+    [td3,info{2}] = loadFrozen(td3Policy,cfg);
+    assert(info{1}.method=="sac" && info{2}.method=="td3","Pass the SAC policy first, then TD3")
+    assert(isequal(info{1}.metadata.stageSteps,info{2}.metadata.stageSteps) ...
+        && isequal(info{1}.metadata.stageSeeds,info{2}.metadata.stageSeeds) ...
+        && info{1}.metadata.agentSeed==info{2}.metadata.agentSeed, ...
+        "The two agents must share the same budget and seeds")
+    controllers = {sac,td3,ik};
+    names = ["SAC","TD3","IK"];
 end
 
-%% 3. Save cases, comparisons and metadata
-save(fullfile(folder,"cases.mat"),"cases","cfg")
-[~,summary] = evaluateCases(controllers,names,model,cfg,cases,folder);
-metadata = struct("mode",mode,"configuration",cfg,"matlab",version,"computer",computer);
-if mode~="ik-smoke"
-    metadata.sac = sac.metadata;
-end
+%% 2. Open the sealed routes only after approval and an unchanged freeze
 if mode=="final"
-    metadata.td3 = td3.metadata;
+    assert(cfg.approved,"The final routes are sealed until the team approves the configuration")
+    root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
+    freeze = jsondecode(fileread(fullfile(root,"output","freeze.json")));
+    assert(freeze.sac==info{1}.sha256 && freeze.td3==info{2}.sha256 ...
+        && freeze.ik==fileHash(which("makeIKController")) ...
+        && freeze.source==sharedSourceFingerprint,"A controller changed after the freeze")
+    assert(isempty(dir(fullfile(root,"output","final-*"))),"The final evaluation already ran")
+    assert(all(cellfun(@(i)ismember(i.metadata.mode,["main","assessed"]),info)), ...
+        "Final evaluation needs full-budget runs")
+    cases = sampleCases(model,cfg,cfg.evaluationSeed,30,3);
+else
+    cases = sampleCases(model,cfg,cfg.tuningSeed,10,3);
 end
-writeRunMetadata(folder,metadata)
+
+%% 3. Run every controller on every route and save all records
+folder = makeRunFolder(mode);
+save(fullfile(folder,"cases.mat"),"cases","cfg")
+% One unrecorded tuning route each, so MATLAB start-up cost does not enter the timing.
+warmup = sampleCases(model,cfg,cfg.tuningSeed,1,3);
+for k = 1:numel(controllers)
+    rolloutCase(controllers{k},model,cfg,warmup);
+end
+before = ikReport();
+[results,summary] = evaluateCases(controllers,names,model,cfg,cases,folder);
+assert(height(results)==numel(controllers)*numel(cases),"Missing trials")
+after = ikReport();
+for name = string(fieldnames(after)).'
+    after.(name) = after.(name)-before.(name);
+end
+writeRunMetadata(folder,struct("mode",mode,"configuration",cfg,"matlab",version, ...
+    "computer",computer,"processor",getenv("PROCESSOR_IDENTIFIER"), ...
+    "threads",maxNumCompThreads,"ikSolver",after,"controllers",{info}));
 disp(summary)
 end

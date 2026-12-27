@@ -66,7 +66,8 @@ else
     % Use raw squared changes in applied increments, as in the report.
     reward = w.progressPerMetre*(before-state.error)+w.hold*state.holdEvent ...
         +w.waypoint*state.waypointEvent+w.success*state.successEvent ...
-        -w.actionChange*movementChange-w.stepCost-w.timeout*state.timeoutEvent;
+        -w.actionChange*movementChange-w.stepCost-w.timeout*state.timeoutEvent ...
+        -limitPenalty(state.q,model,cfg);
 end
 
 %% 6. Return the next observation and terminal flag

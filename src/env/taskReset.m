@@ -1,5 +1,10 @@
-function [obs,state] = taskReset(model,caseData,cfg)
+function [obs,state] = taskReset(model,caseData,cfg,checkRoute)
 % Check a reachable episode and clear its waypoint and action memory.
+
+% checkRoute=false skips only the witness re-check, for training banks checked when they were built.
+if nargin<4
+    checkRoute = true;
+end
 
 %% 1. Check the start and targets
 validateattributes(caseData.q0,{'numeric'},{'real','finite','size',[7 1]})
@@ -13,19 +18,21 @@ validateattributes(caseData.witness,{'numeric'},{'real','finite','size',[7 5]})
 assert(norm(caseData.witness(:,1)-caseData.q0)<1e-12,"Witness starts at wrong pose")
 
 %% 2. Verify the witness route fits the episode
-routeSteps = 0;
-for j = 1:4
-    first = caseData.witness(:,j);
-    last = caseData.witness(:,j+1);
-    assert(norm(pandaPose(model,last)-caseData.targets(:,j))<1e-10,"Witness target mismatch")
-    steps = ceil(max(abs(last-first)./cfg.maxIncrement));
-    routeSteps = routeSteps+steps;
-    for k = 1:max(1,steps)
-        q = first+(last-first)*k/max(1,steps);
-        assert(pandaSafety(model,q)=="","Unsafe witness route")
+if checkRoute
+    routeSteps = 0;
+    for j = 1:4
+        first = caseData.witness(:,j);
+        last = caseData.witness(:,j+1);
+        assert(norm(pandaPose(model,last)-caseData.targets(:,j))<1e-10,"Witness target mismatch")
+        steps = ceil(max(abs(last-first)./cfg.maxIncrement));
+        routeSteps = routeSteps+steps;
+        for k = 1:max(1,steps)
+            q = first+(last-first)*k/max(1,steps);
+            assert(pandaSafety(model,q)=="","Unsafe witness route")
+        end
     end
+    assert(routeSteps+4*cfg.holdSteps<=cfg.maxSteps,"Witness exceeds episode budget")
 end
-assert(routeSteps+4*cfg.holdSteps<=cfg.maxSteps,"Witness exceeds episode budget")
 
 %% 3. Clear task memory
 state = struct("q",caseData.q0,"position",position, ...

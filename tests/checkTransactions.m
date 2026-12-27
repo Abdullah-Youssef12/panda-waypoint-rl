@@ -61,7 +61,7 @@ s.active = 4; s.completed = 3; s.dwell = 9; s.steps = 399;
 s.targets(:,4) = s.position;
 [o,reward,done,s] = taskStep(zeros(7,1),s,model,cfg);
 assert(done && s.reason=="success" && s.completed==4 && s.active==4 && s.dwell==10);
-assert(o(11)==4 && o(12)==1 && o(13)==0 && s.timeoutEvent==0);
+assert(o(11)==4 && o(12)==1 && o(13)==cfg.clockFloor && s.timeoutEvent==0);
 assert(abs(reward-(cfg.reward.hold+cfg.reward.waypoint+cfg.reward.success-cfg.reward.stepCost))<1e-12);
 record("R17","Final completion wins at step 400; valid terminal observation")
 rejected = false;
@@ -154,7 +154,8 @@ for k = 1:40
         w = cfg.reward;
         expected = w.progressPerMetre*(before-after)+w.hold*s.holdEvent ...
             +w.waypoint*s.waypointEvent+w.success*s.successEvent ...
-            -w.actionChange*sum((s.previous-old.previous).^2)-w.stepCost-w.timeout*s.timeoutEvent;
+            -w.actionChange*sum((s.previous-old.previous).^2)-w.stepCost-w.timeout*s.timeoutEvent ...
+            -w.limit*sum(max(0,1-min(s.q-model.lower,model.upper-s.q)/w.limitMargin).^2);
     end
     assert(abs(reward-expected)<1e-12);
     if done

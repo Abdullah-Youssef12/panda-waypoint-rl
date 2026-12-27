@@ -1,1 +1,4 @@
 assets/franka_description/** -text
+docs/progress/evidence/progress4/** -text
+# The freeze record stores the raw hash of this file.
+src/controllers/makeIKController.m text eol=lf
