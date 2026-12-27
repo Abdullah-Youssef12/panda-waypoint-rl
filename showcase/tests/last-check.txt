@@ -1,0 +1,24 @@
+pose: worst 4.4e-16 m
+SAC: worst 2.0e-6 of the largest action
+TD3: worst 5.1e-6 of the largest action
+collision: 1 differences [[1747,false,true]]
+SAC 201-001: success, 100 steps (MATLAB success, 100), drift 3.2e-6 mm
+SAC 201-002: success, 100 steps (MATLAB success, 100), drift 3.4e-6 mm
+SAC 201-003: success, 90 steps (MATLAB success, 90), drift 4.6e-6 mm
+SAC 201-004: success, 104 steps (MATLAB success, 104), drift 7.5e-6 mm
+SAC 201-005: success, 102 steps (MATLAB success, 102), drift 3.8e-6 mm
+SAC 201-006: success, 92 steps (MATLAB success, 92), drift 3.9e-6 mm
+SAC 201-007: success, 88 steps (MATLAB success, 88), drift 4.0e-6 mm
+SAC 201-008: success, 97 steps (MATLAB success, 97), drift 3.1e-6 mm
+SAC 201-009: success, 80 steps (MATLAB success, 80), drift 3.5e-6 mm
+SAC 201-010: success, 95 steps (MATLAB success, 95), drift 3.3e-6 mm
+TD3 201-001: timeout, 400 steps (MATLAB timeout, 400), drift 6.1e-2 mm
+TD3 201-002: success, 124 steps (MATLAB success, 124), drift 1.1e-5 mm
+TD3 201-003: success, 129 steps (MATLAB success, 129), drift 7.6e-6 mm
+TD3 201-004: success, 105 steps (MATLAB success, 105), drift 1.3e-5 mm
+TD3 201-005: success, 98 steps (MATLAB success, 98), drift 2.1e-5 mm
+TD3 201-006: success, 95 steps (MATLAB success, 95), drift 2.1e-5 mm
+TD3 201-007: success, 279 steps (MATLAB success, 279), drift 6.3e-5 mm
+TD3 201-008: success, 116 steps (MATLAB success, 116), drift 1.0e-5 mm
+TD3 201-009: success, 96 steps (MATLAB success, 96), drift 1.1e-5 mm
+TD3 201-010: success, 104 steps (MATLAB success, 104), drift 9.8e-6 mm

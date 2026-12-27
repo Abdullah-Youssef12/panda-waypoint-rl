@@ -12,7 +12,7 @@ run_all
 
 This checks the robot, RL interfaces and task evidence, examines workspace manipulability, and opens an interactive saved-episode figure with status, playback controls and an optional workspace overlay. Matching local outputs are reused. It performs no training, video recording or publishing. Read [the output guide](output/README.md) to understand the figures, CSV columns and cached evidence. Open `config/projectConfig.m` to review settings before changing values.
 
-Training is separate: `train_agent("sac")` or `train_agent("td3")` uses the existing 600-step development mode. Assessed training requires a reviewed configuration with `cfg.approved=true`; the 300,000-step budget and reward weights remain provisional. The final 30-case seed is reserved for assessment. The current native evidence was generated on MATLAB R2026a Update 5.
+Training is separate: `train_agent("sac")` or `train_agent("td3")` uses the existing 600-step development mode. The Progress 4 agents each used 300,000 steps. The instructor has not yet confirmed that budget. The final 30-case seed (301) has been used once and must not guide any further tuning. The current native evidence was generated on MATLAB R2026a Update 5.
 
 ## Ownership
 
@@ -33,15 +33,42 @@ Progress lead / verifier pairs are 1/5, 2/4, 3/2, and 4/1. The verifier reproduc
 
 ## Course inputs
 
-The configuration now follows the recovered local starter and submitted styled Progress 1 report for the task box, nominal pose, fingers, 400-step horizon and ±0.01 rad increments. The shared observation has 20 entries, with dwell and remaining time expressed as fractions. Final success retains active index 4 and dwell 10. The existing positive reward weights remain provisional test settings. Valid transitions use the report's raw squared action-change term, and safety failures receive only the failure reward.
+The configuration now follows the recovered local starter and submitted styled Progress 1 report for the task box, nominal pose, fingers, 400-step horizon and ±0.01 rad increments. The shared observation has 20 entries, with dwell and remaining time expressed as fractions. The remaining-time input is held at 0.75 or above (`cfg.clockFloor`); the true 400-step limit is unchanged. Final success retains active index 4 and dwell 10. The existing positive reward weights remain provisional test settings. Valid transitions use the report's raw squared action-change term, and safety failures receive only the failure reward.
 
-Run `checkRobotSetup(projectConfig)` for current FK and collision diagnostics. MATLAB R2026a Update 5 is available locally. The recovered milestone document is named `Progress Robotics.pdf`, and the available starter is `panda_rl_starter_code.m`. The differently named files cited in the submitted report still need identity confirmation. The final evaluation seed is reserved. Environment validation uses separate validation and baseline seeds.
+Run `checkRobotSetup(projectConfig)` for current FK and collision diagnostics. MATLAB R2026a Update 5 is available locally. The recovered milestone document is named `Progress Robotics.pdf`, and the available starter is `panda_rl_starter_code.m`. The differently named files cited in the submitted report still need identity confirmation. The final evaluation seed was used once, on 27 December 2026. Environment validation uses separate validation and baseline seeds.
 
 The collision convention skips parent-child collision pairs plus the overlapping fixed `panda_link7` / `panda_hand` collision meshes. Checks against the rest of the robot remain active. The sampled route witnesses use only FK and collision checks outside the policy. Only the IK baseline calls inverse kinematics.
 
 ## Progress 2 additions
 
 The [working update](docs/progress/progress-2.md) records actual local results, choices and evidence. For the imported official Panda model, run `show_robot(projectConfig)`. Run `analyze_workspace` for FK workspace samples and translational manipulability. Simulink is parked under ignored `archive/simulink/` and is outside the active workflow. These commands perform analysis or validation without learning updates.
+
+## Progress 4 results
+
+SAC, TD3 and the IK baseline ran once on the same 30 unseen routes, with frozen controllers. Values are means over 30 routes.
+
+| Metric | SAC | TD3 | IK |
+|---|---:|---:|---:|
+| Routes completed | 30/30 | 29/30 | 30/30 |
+| Final error (mm) | 5.5 | 12.2 | 2.1 |
+| Simulated time (s) | 4.98 | 7.64 | 4.31 |
+| Squared action change (rad²) | 0.0023 | 0.0240 | 0.0038 |
+| Joint-limit or collision endings | 0 | 0 | 0 |
+
+This is one training run per agent, in simulation. See [the protocol and all results](docs/progress/progress-4-protocol.md) and [the saved evidence](docs/progress/evidence/progress4/README.md). The final test used MATLAB R2024b Update 5.
+
+## Try the trained agents in the app
+
+```matlab
+startup
+panda_app
+```
+
+One window shows SAC, TD3 and IK: training graphs, replays of every saved test route, waypoints you place by hand, comparisons, background tests and new training runs. See [the app guide](docs/progress/app-guide.md). It is adapted from Ahmed's TD3 workstation.
+
+## Show the project to anyone
+
+Open `showcase/dist/index.html` in a browser. This website explains the task, the training and the final comparison in plain language, with the 3D robot and a page to try SAC and TD3. Its Engineering section has the method, training graphs, step-by-step replays, comparisons, settings and data tables. It works offline without MATLAB. See [the showcase guide](docs/progress/showcase-guide.md).
 
 ## Where the code lives
 
@@ -52,6 +79,8 @@ The [working update](docs/progress/progress-2.md) records actual local results, 
 - `src/evidence/`: output folders, metadata and source/file hashes for reuse.
 - `scripts/running/`: validation, evaluation and workspace analysis commands.
 - `scripts/visualization/`: robot images and live episode animation.
+- `scripts/app/`: the SAC, TD3 and IK app.
+- `showcase/` and `scripts/showcase/`: the project website and its MATLAB data export.
 - `scripts/training/`: explicit training command; `run_all` never trains.
 - `config/` and `tests/`: visible settings and assertions.
 
